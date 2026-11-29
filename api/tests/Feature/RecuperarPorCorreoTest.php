@@ -38,7 +38,7 @@ class RecuperarPorCorreoTest extends TestCase
 
             return $correo->hasTo('rosa@gmail.com');
         });
-        parse_str(parse_url(str_replace('/#/', '/', $enlace), PHP_URL_QUERY), $datos);
+        parse_str(parse_url($enlace, PHP_URL_QUERY), $datos);
 
         return [$enlace, $datos];
     }
@@ -48,7 +48,7 @@ class RecuperarPorCorreoTest extends TestCase
         $this->dueno->createToken('celular');
         $this->pedirEnlace('tienda.rosa')->assertOk()->assertJsonPath('mensaje', fn ($m) => str_starts_with($m, 'Si su usuario tiene un correo'));
         [$enlace, $datos] = $this->enlaceEnviado();
-        $this->assertStringStartsWith('https://app.prueba.co/#/restablecer?usuario=tienda.rosa&token=', $enlace);
+        $this->assertStringStartsWith('https://app.prueba.co/restablecer?usuario=tienda.rosa&token=', $enlace);
 
         $this->postJson('/api/recuperar/correo', ['usuario' => 'tienda.rosa', 'token' => $datos['token'], 'nueva' => 'clave-nueva-123'])->assertOk();
         $this->assertSame(0, $this->dueno->tokens()->count()); // se cierran sus sesiones

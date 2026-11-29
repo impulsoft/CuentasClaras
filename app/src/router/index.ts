@@ -1,4 +1,4 @@
-import { createRouter, createWebHashHistory } from 'vue-router'
+import { createRouter, createWebHistory } from 'vue-router'
 import { useSesionStore } from '../stores/sesion'
 import EntrarView from '../views/EntrarView.vue'
 import TerminosView from '../views/TerminosView.vue'
@@ -33,9 +33,18 @@ declare module 'vue-router' {
   }
 }
 
-// Hash para que las rutas funcionen igual en la PWA sin internet y dentro de la APK
+/*
+ * Direcciones limpias (/entrar, /deudores). El servidor web, la PWA sin internet y la APK
+ * responden con index.html en cualquier dirección, y aquí se abre la pantalla que corresponde.
+ * Antes las direcciones llevaban # (/#/deudores): las viejas (marcadores guardados o enlaces de
+ * correo ya enviados) se pasan a la nueva, para que no quede "/entrar#/entrar".
+ */
+if (typeof window !== 'undefined' && window.location.hash.startsWith('#/')) {
+  window.history.replaceState(window.history.state, '', window.location.hash.slice(1))
+}
+
 const router = createRouter({
-  history: createWebHashHistory(),
+  history: createWebHistory(),
   // Cada pantalla nueva abre arriba; al volver atrás, queda donde estaba. Abrir o cerrar el panel
   // del día (?dia=...) no mueve el calendario de atrás.
   scrollBehavior: (destino, origen, guardada) => guardada ?? (destino.path === origen.path ? false : { top: 0 }),

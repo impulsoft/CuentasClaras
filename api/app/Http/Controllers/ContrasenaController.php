@@ -144,7 +144,7 @@ class ContrasenaController extends Controller
 
         $token = Str::random(48);
         $usuario->forceFill(['recuperar_token' => $token, 'recuperar_vence_en' => now()->addMinutes(30)])->save();
-        $enlace = config('cierre.web_url').'/#/restablecer?usuario='.rawurlencode($usuario->usuario).'&token='.$token;
+        $enlace = config('cierre.web_url').'/restablecer?usuario='.rawurlencode($usuario->usuario).'&token='.$token;
 
         try {
             Mail::to($usuario->email)->send(new RecuperarContrasena($usuario, $enlace));
