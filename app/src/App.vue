@@ -5,6 +5,7 @@ import { useSesionStore } from './stores/sesion'
 import { useSincronizacionStore } from './stores/sincronizacion'
 import VentanaDialogo from './components/VentanaDialogo.vue'
 import ConfirmarComprobante from './components/ConfirmarComprobante.vue'
+import PasosInstalar from './components/PasosInstalar.vue'
 import { cancelarRecordatorios, programarRecordatorios } from './recordatorio'
 
 const sesion = useSesionStore()
@@ -53,5 +54,6 @@ watch(
   <!-- Revisar el pago Nequi leído de una foto: va aquí para que el botón de la cámara de la barra
        de arriba funcione desde cualquier pantalla del dueño (Caja, Deudores, Análisis) -->
   <ConfirmarComprobante v-if="sesion.conSesion && !sesion.esAdmin" />
+  <PasosInstalar />
   <VentanaDialogo />
 </template>

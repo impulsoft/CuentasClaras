@@ -23,3 +23,16 @@ ADMIN_CONTRASENA=CAMBIAR
 # Copias de la base de datos (opcional): hora de Colombia y cuántos días se guardan en el servidor
 RESPALDO_HORA=02:30
 RESPALDO_DIAS=14
+
+# Dirección de la página web de la app (el enlace del correo para recuperar la contraseña abre aquí)
+APP_WEB_URL=https://app.su-dominio.co
+
+# Correo desde el que se envía "Cambie su contraseña". Por ejemplo, una cuenta de Gmail del sistema
+# con una "contraseña de aplicación" (Cuenta de Google > Seguridad > Contraseñas de aplicaciones).
+# Mientras no se configure (MAIL_MAILER=log), los correos no salen.
+MAIL_MAILER=smtp
+MAIL_HOST=smtp.gmail.com
+MAIL_PORT=587
+MAIL_USERNAME=cuenta.del.sistema@gmail.com
+MAIL_PASSWORD=CAMBIAR
+MAIL_FROM_ADDRESS=cuenta.del.sistema@gmail.com

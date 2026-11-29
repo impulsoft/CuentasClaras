@@ -2,19 +2,21 @@
 import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import {
+  IconBan,
   IconBrandWhatsapp,
   IconCash,
   IconCheck,
   IconDeviceMobile,
   IconPhone,
   IconPlus,
+  IconShoppingBag,
   IconTrash,
   IconUserEdit,
 } from '@tabler/icons-vue'
 import BarraVolver from '../components/BarraVolver.vue'
 import HojaInferior from '../components/HojaInferior.vue'
 import { fechaCorta, fechaLarga, hoy, pesos } from '../calculos'
-import { NOMBRE_ESTADO, normalizarTelefono, telefonoLegible, textoPlazo, type FiadoConSaldo } from '../deudas'
+import { NOMBRE_ESTADO, normalizarTelefono, pagaHoy, telefonoLegible, textoPlazo, type FiadoConSaldo } from '../deudas'
 import { anularAbono, anularFiado, borrarDatosDeudor, corregirDeudor, corregirFiado, deudorConTelefono, marcarPagado, resumenDe } from '../datosDeudores'
 import { useConsulta } from '../datos'
 import type { Abono, Fiado } from '../db'
@@ -45,6 +47,29 @@ const estadoSaldo = computed(() => {
   if (d.estado === 'vencido') return `Debía pagar el ${fechaLarga(d.pagaEl)} (${plazo})`
   if (plazo === 'paga hoy' || plazo === 'paga mañana') return `Fecha acordada de pago: ${plazo.replace('paga ', '')}`
   return `Fecha acordada de pago: ${fechaLarga(d.pagaEl)}`
+})
+
+// Color de la portada: roja si está vencido, ámbar si paga hoy, verde en los demás casos
+const tono = computed(() => {
+  const d = r.value
+  if (!d) return ''
+  if (d.estado === 'vencido') return 'mal'
+  return pagaHoy(d, hoy()) ? 'aviso' : ''
+})
+// Iniciales para el cuadrito: "Carlos Pérez" → "CP"
+const iniciales = computed(
+  () =>
+    (r.value?.nombre ?? '')
+      .split(' ')
+      .filter((p) => /^[a-záéíóúñ]/i.test(p))
+      .slice(0, 2)
+      .map((p) => p[0]!.toUpperCase())
+      .join('') || '?',
+)
+// Cuánto lleva pagado de lo que debía (barrita de la portada)
+const porcentajePagado = computed(() => {
+  const d = r.value
+  return d && d.debia > 0 ? Math.min(100, Math.max(0, ((d.debia - d.saldo) / d.debia) * 100)) : 0
 })
 
 // RF-42: llamar o escribir por WhatsApp para recordarle el pago
@@ -171,98 +196,114 @@ const esFiado = (registro: Fiado | Abono): registro is Fiado => 'descripcion' in
       </section>
 
       <template v-else-if="r">
-        <div class="contacto">
-          <span v-if="telefono" class="suave">Tel. {{ telefonoLegible(telefono) }}</span>
-          <span v-else-if="anonimo" class="suave">Sus datos se borraron a pedido suyo.</span>
-          <span class="etiqueta" :class="r.estado">{{ NOMBRE_ESTADO[r.estado] }}</span>
-        </div>
+        <!-- Portada: quién es, cuánto debe y lo que más se hace (RF-37, RF-42) -->
+        <section class="portada" :class="tono" aria-label="Saldo">
+          <div class="portada-fila">
+            <span class="portada-avatar" aria-hidden="true">{{ iniciales }}</span>
+            <span class="portada-nombres">
+              <strong>{{ r.nombre }}</strong>
+              <span v-if="telefono">Tel. {{ telefonoLegible(telefono) }}</span>
+              <span v-else-if="anonimo">Sus datos se borraron a pedido suyo</span>
+              <span v-else>Sin teléfono</span>
+            </span>
+            <span class="portada-estado">{{ pagaHoy(r, hoy()) ? 'Paga hoy' : NOMBRE_ESTADO[r.estado] }}</span>
+          </div>
 
-        <!-- Saldo -->
-        <section class="saldo" :class="r.estado">
-          <span>Saldo pendiente</span>
-          <strong class="monto">{{ pesos(r.saldo) }}</strong>
-          <span v-if="estadoSaldo">{{ estadoSaldo }}</span>
+          <div class="portada-saldo">
+            <span class="portada-nombre">Saldo pendiente</span>
+            <strong class="portada-valor monto">{{ pesos(r.saldo) }}</strong>
+            <span v-if="estadoSaldo" class="portada-detalle">{{ estadoSaldo }}</span>
+          </div>
+
+          <!-- Cuánto lleva pagado de lo que debía -->
+          <div v-if="r.saldo > 0 && r.debia > r.saldo" class="pagado">
+            <span class="pagado-barra" aria-hidden="true"><i :style="{ width: `${porcentajePagado}%` }" /></span>
+            <span class="pagado-texto">Ha pagado {{ pesos(r.debia - r.saldo) }} de {{ pesos(r.debia) }}</span>
+          </div>
+
+          <div v-if="(!sync.soloConsulta && r.saldo > 0) || telefono" class="portada-acciones">
+            <RouterLink v-if="!sync.soloConsulta && r.saldo > 0" :to="{ name: 'abono', params: { id } }" class="abonar">
+              <IconCash :size="22" aria-hidden="true" />
+              Registrar abono
+            </RouterLink>
+            <!-- RF-42 -->
+            <a v-if="telefono" class="redondo" :href="`tel:${telefono}`" aria-label="Llamar"><IconPhone :size="22" aria-hidden="true" /></a>
+            <a v-if="telefono" class="redondo" :href="enlaceWhatsapp" target="_blank" rel="noopener" aria-label="Escribirle por WhatsApp">
+              <IconBrandWhatsapp :size="22" aria-hidden="true" />
+            </a>
+          </div>
         </section>
 
-        <!-- Acciones -->
-        <div v-if="!sync.soloConsulta" class="acciones">
-          <RouterLink v-if="r.saldo > 0" :to="{ name: 'abono', params: { id } }" class="boton">
-            <IconCash :size="22" aria-hidden="true" />
-            Registrar abono
-          </RouterLink>
-          <button v-if="r.saldo > 0" class="boton secundario" @click="pagado">
-            <IconCheck :size="22" aria-hidden="true" />
-            Marcar como pagado
+        <!-- Otras acciones. Los botones no son contenedores flex (Android 7): ícono y texto en bloques -->
+        <div v-if="!sync.soloConsulta && (r.saldo > 0 || !anonimo)" class="atajos">
+          <button v-if="r.saldo > 0" type="button" class="atajo" @click="pagado">
+            <span class="atajo-icono" aria-hidden="true"><IconCheck :size="22" /></span>
+            <strong>Pagó todo</strong>
+            <span>Queda a paz y salvo</span>
           </button>
-          <RouterLink v-if="!anonimo" :to="{ name: 'nuevo-fiado', query: { deudor: id } }" class="boton secundario">
-            <IconPlus :size="22" aria-hidden="true" />
-            Agregar otro fiado
+          <RouterLink v-if="!anonimo" :to="{ name: 'nuevo-fiado', query: { deudor: id } }" class="atajo">
+            <span class="atajo-icono" aria-hidden="true"><IconPlus :size="22" /></span>
+            <strong>Otro fiado</strong>
+            <span>Anotar algo más</span>
           </RouterLink>
         </div>
 
-        <!-- RF-42 -->
-        <div v-if="telefono" class="contactar">
-          <a :href="`tel:${telefono}`" class="boton secundario"><IconPhone :size="22" aria-hidden="true" /> Llamar</a>
-          <a :href="enlaceWhatsapp" target="_blank" rel="noopener" class="boton secundario whatsapp">
-            <IconBrandWhatsapp :size="22" aria-hidden="true" /> WhatsApp
-          </a>
-        </div>
+        <!-- Movimientos: lo que se llevó y lo que ha abonado -->
+        <section class="tarjeta movimientos-tarjeta" aria-labelledby="titulo-movimientos">
+          <h2 id="titulo-movimientos">Movimientos</h2>
 
-        <!-- Lo que se llevó -->
-        <section class="tarjeta">
-          <h3>Lo que se llevó fiado</h3>
-          <ul class="movimientos">
+          <h3 class="grupo-titulo">Lo que se llevó fiado</h3>
+          <ul v-if="r.fiados.length" class="movimientos">
             <li v-for="f in r.fiados" :key="f.fiado.id">
               <button type="button" class="fila" :disabled="sync.soloConsulta" @click="abrirFiado(f)">
-                <span class="texto">
-                  <span>{{ fechaCorta(f.fiado.fecha) }} · {{ f.fiado.descripcion }}</span>
-                  <span class="suave pequeno">
-                    <template v-if="f.saldo === 0">Pagado</template>
-                    <template v-else-if="f.abonado > 0">Abonado {{ pesos(f.abonado) }} · falta {{ pesos(f.saldo) }}</template>
-                    <template v-else>Paga el {{ fechaCorta(f.fiado.fecha_pago) }}</template>
-                  </span>
+                <span class="fila-icono fiado" aria-hidden="true"><IconShoppingBag :size="20" /></span>
+                <span class="fila-titulo">{{ f.fiado.descripcion }}</span>
+                <span class="fila-dato">
+                  {{ fechaCorta(f.fiado.fecha) }} ·
+                  <template v-if="f.saldo === 0"><b class="ok">Pagado</b></template>
+                  <template v-else-if="f.abonado > 0">abonó {{ pesos(f.abonado) }}, falta {{ pesos(f.saldo) }}</template>
+                  <template v-else>paga el {{ fechaCorta(f.fiado.fecha_pago) }}</template>
                 </span>
-                <span class="monto">{{ pesos(f.fiado.valor) }}</span>
+                <span class="fila-valor monto">{{ pesos(f.fiado.valor) }}</span>
               </button>
             </li>
           </ul>
-          <p v-if="!r.fiados.length" class="suave">No tiene fiados.</p>
+          <p v-else class="vacio">No tiene fiados.</p>
 
-          <h3>Abonos</h3>
-          <ul class="movimientos">
+          <h3 class="grupo-titulo">Abonos</h3>
+          <ul v-if="r.abonos.length" class="movimientos">
             <li v-for="a in r.abonos" :key="a.id">
               <button type="button" class="fila" :disabled="sync.soloConsulta" @click="anularEsteAbono(a)">
-                <span class="texto">
-                  <span>
-                    <IconDeviceMobile v-if="a.pago_id" class="nequi" :size="18" aria-label="Por Nequi" />
-                    {{ fechaCorta(a.fecha) }} · {{ a.nota ?? 'Abono' }}
-                  </span>
+                <span class="fila-icono" :class="a.pago_id ? 'nequi' : 'abono'" aria-hidden="true">
+                  <IconDeviceMobile v-if="a.pago_id" :size="20" />
+                  <IconCash v-else :size="20" />
                 </span>
-                <span class="monto abono">− {{ pesos(a.valor) }}</span>
+                <span class="fila-titulo">{{ a.nota ?? 'Abono' }}</span>
+                <span class="fila-dato">{{ fechaCorta(a.fecha) }}{{ a.pago_id ? ' · por Nequi' : ' · en efectivo' }}</span>
+                <span class="fila-valor monto abono">− {{ pesos(a.valor) }}</span>
               </button>
             </li>
           </ul>
-          <p v-if="!r.abonos.length" class="suave">Todavía no ha abonado.</p>
+          <p v-else class="vacio">Todavía no ha abonado.</p>
 
           <div class="linea-saldo">
-            <strong>Saldo</strong>
+            <span>Saldo</span>
             <strong class="monto">{{ pesos(r.saldo) }}</strong>
           </div>
-          <p v-if="!sync.soloConsulta && (r.fiados.length || r.abonos.length)" class="suave pequeno">
+          <p v-if="!sync.soloConsulta && (r.fiados.length || r.abonos.length)" class="suave pequeno ayuda">
             Toque un fiado para corregirlo o anularlo, o un abono para anularlo.
           </p>
         </section>
 
         <!-- RN-36: lo anulado queda tachado -->
-        <section v-if="r.anulados.length" class="tarjeta">
-          <h3>Anulados</h3>
+        <section v-if="r.anulados.length" class="tarjeta" aria-labelledby="titulo-anulados">
+          <h2 id="titulo-anulados" class="titulo-anulados">Anulados</h2>
           <ul class="movimientos anulados">
             <li v-for="registro in r.anulados" :key="registro.id" class="fila">
-              <span class="texto">
-                <span>{{ fechaCorta(registro.fecha) }} · {{ esFiado(registro) ? registro.descripcion : (registro.nota ?? 'Abono') }}</span>
-                <span class="suave pequeno">Motivo: {{ registro.motivo_anulacion }}</span>
-              </span>
-              <span class="monto">{{ pesos(registro.valor) }}</span>
+              <span class="fila-icono" aria-hidden="true"><IconBan :size="20" /></span>
+              <span class="fila-titulo">{{ esFiado(registro) ? registro.descripcion : (registro.nota ?? 'Abono') }}</span>
+              <span class="fila-dato">{{ fechaCorta(registro.fecha) }} · Motivo: {{ registro.motivo_anulacion }}</span>
+              <span class="fila-valor monto">{{ pesos(registro.valor) }}</span>
             </li>
           </ul>
         </section>
@@ -324,75 +365,280 @@ const esFiado = (registro: Fiado | Abono): registro is Fiado => 'descripcion' in
 </template>
 
 <style scoped>
-.contacto {
+/* ---------- Portada: verde; roja si está vencido, ámbar si paga hoy ---------- */
+.portada {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  padding: 18px 16px 16px;
+  color: #ffffff;
+  border-radius: var(--radio-tarjeta);
+  background-color: var(--verde-700);
+  background-image:
+    radial-gradient(circle at 100% 0%, rgb(46 186 140 / 0.5), transparent 55%),
+    radial-gradient(rgb(255 255 255 / 0.08) 1px, transparent 1.6px);
+  background-size: auto, 20px 20px;
+  box-shadow: 0 10px 24px rgb(15 110 86 / 0.25);
+}
+
+.portada.mal {
+  background-color: #8f2a2a;
+  background-image:
+    radial-gradient(circle at 100% 0%, rgb(226 75 74 / 0.45), transparent 55%),
+    radial-gradient(rgb(255 255 255 / 0.08) 1px, transparent 1.6px);
+  box-shadow: 0 10px 24px rgb(143 42 42 / 0.25);
+}
+
+.portada.aviso {
+  background-color: #8a5a0b;
+  background-image:
+    radial-gradient(circle at 100% 0%, rgb(239 159 39 / 0.5), transparent 55%),
+    radial-gradient(rgb(255 255 255 / 0.08) 1px, transparent 1.6px);
+  box-shadow: 0 10px 24px rgb(138 90 11 / 0.25);
+}
+
+/* Sin "gap" en flex (Android 7): márgenes */
+.portada-fila {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
 }
 
-.saldo {
+.portada-avatar {
+  width: 48px;
+  height: 48px;
+  flex: none;
+  margin-right: 12px;
   display: grid;
-  gap: 2px;
-  padding: 18px 20px;
-  border-radius: var(--radio-tarjeta);
-  color: var(--verde-900);
-  background: var(--verde-50);
+  place-items: center;
+  font-weight: 700;
+  border-radius: 14px;
+  background: rgb(255 255 255 / 0.16);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.2);
 }
 
-.saldo strong {
-  font-size: 2.1rem;
-  line-height: 1.15;
+.portada-nombres {
+  flex: 1;
+  min-width: 0;
+  display: grid;
 }
 
-.saldo.vencido {
+.portada-nombres strong {
+  font-size: 1.1rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.portada-nombres span {
+  font-size: 0.85rem;
+  color: rgb(255 255 255 / 0.8);
+}
+
+.portada-estado {
+  flex: none;
+  margin-left: 10px;
+  padding: 4px 12px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--verde-800);
+  background: #ffffff;
+  border-radius: var(--radio-pildora);
+}
+
+.portada.mal .portada-estado {
   color: var(--error);
-  background: var(--error-fondo);
 }
 
-.acciones,
-.contactar {
+.portada.aviso .portada-estado {
+  color: #8a5a0b;
+}
+
+.portada-saldo {
   display: grid;
+}
+
+.portada-nombre,
+.portada-detalle {
+  font-size: 0.88rem;
+  color: rgb(255 255 255 / 0.85);
+}
+
+.portada-valor {
+  font-size: 2.3rem;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+}
+
+.pagado {
+  display: grid;
+}
+
+.pagado-barra {
+  display: block;
+  height: 6px;
+  margin-bottom: 6px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: rgb(255 255 255 / 0.2);
+}
+
+.pagado-barra i {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: #ffffff;
+}
+
+.pagado-texto {
+  font-size: 0.82rem;
+  color: rgb(255 255 255 / 0.8);
+}
+
+.portada-acciones {
+  display: flex;
+}
+
+.abonar {
+  flex: 1;
+  min-width: 0;
+  min-height: 54px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-right: 10px;
+  font-weight: 700;
+  color: var(--verde-800);
+  text-decoration: none;
+  background: #ffffff;
+  border-radius: var(--radio-control);
+  transition-property: transform, background-color;
+  transition-duration: 150ms;
+}
+
+.abonar svg {
+  flex: none;
+  margin-right: 6px;
+}
+
+.portada.mal .abonar {
+  color: var(--error);
+}
+
+.portada.aviso .abonar {
+  color: #8a5a0b;
+}
+
+.abonar:hover {
+  background: var(--superficie-suave);
+}
+
+.abonar:active {
+  transform: scale(0.98);
+}
+
+.redondo {
+  width: 54px;
+  height: 54px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  color: #ffffff;
+  text-decoration: none;
+  background: rgb(255 255 255 / 0.14);
+  border: 1px solid rgb(255 255 255 / 0.22);
+  border-radius: var(--radio-control);
+}
+
+.redondo + .redondo {
+  margin-left: 10px;
+}
+
+/* ---------- Atajos: pagó todo y otro fiado ---------- */
+.atajos {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
   gap: 10px;
 }
 
-.acciones .boton,
-.contactar .boton {
+.atajo {
+  display: block;
+  min-width: 0;
+  padding: 14px;
+  font: inherit;
+  text-align: left;
+  color: var(--texto);
   text-decoration: none;
+  background: var(--superficie);
+  border: 1px solid var(--linea);
+  border-radius: var(--radio-tarjeta);
+  box-shadow: var(--sombra-1);
+  cursor: pointer;
+  transition-property: border-color, transform;
+  transition-duration: 150ms;
 }
 
-.contactar {
-  grid-template-columns: 1fr 1fr;
+.atajo:hover {
+  border-color: var(--verde-200);
 }
 
-.whatsapp {
-  color: #0b6b3a;
+.atajo:active {
+  transform: scale(0.98);
 }
 
-h3 {
+.atajo-icono {
+  width: 38px;
+  height: 38px;
+  margin-bottom: 8px;
+  display: grid;
+  place-items: center;
+  color: var(--verde-700);
+  background: var(--verde-50);
+  border-radius: 12px;
+}
+
+.atajo strong,
+.atajo > span:last-child {
+  display: block;
+}
+
+.atajo > span:last-child {
+  font-size: 0.82rem;
+  color: var(--texto-suave);
+}
+
+/* ---------- Movimientos ---------- */
+.grupo-titulo {
+  margin: 4px 0 -4px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
   color: var(--texto-suave);
 }
 
 .movimientos {
   list-style: none;
-  margin: -6px 0 0;
+  margin: 0;
   padding: 0;
 }
 
+.movimientos li + li {
+  border-top: 1px solid var(--linea);
+}
+
+/* El botón no es contenedor flex (Android 7): ícono y valor con posición absoluta, textos en bloques */
 .fila {
+  position: relative;
+  display: block;
   width: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  min-height: 52px;
-  padding: 8px 0;
+  min-height: 64px;
+  padding: 12px 100px 12px 52px;
   font: inherit;
   text-align: left;
   color: inherit;
   background: none;
   border: none;
-  border-bottom: 1px solid var(--linea);
   cursor: pointer;
 }
 
@@ -400,35 +646,102 @@ h3 {
   cursor: default;
 }
 
-.texto {
-  min-width: 0;
+.fila-icono {
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: 40px;
+  height: 40px;
+  margin-top: -20px;
   display: grid;
+  place-items: center;
+  color: var(--texto-suave);
+  background: var(--superficie-suave);
+  border-radius: 12px;
 }
 
-.fila .monto {
-  flex: none;
+.fila-icono.fiado {
+  color: #8a5a0b;
+  background: var(--aviso-fondo);
+}
+
+.fila-icono.abono {
+  color: var(--verde-700);
+  background: var(--verde-50);
+}
+
+.fila-icono.nequi {
+  color: #5b52c7;
+  background: #eeedfe;
+}
+
+.fila-titulo {
+  display: block;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.fila-dato {
+  display: block;
+  font-size: 0.84rem;
+  color: var(--texto-suave);
+}
+
+.fila-dato .ok {
+  font-weight: 600;
+  color: var(--verde-700);
+}
+
+.fila-valor {
+  position: absolute;
+  right: 0;
+  top: 50%;
+  margin-top: -0.7em;
   font-weight: 700;
+  white-space: nowrap;
 }
 
-.monto.abono {
+.fila-valor.abono {
   color: var(--verde-700);
 }
 
-.nequi {
-  vertical-align: -3px;
-  color: var(--verde-700);
-}
-
-.anulados .texto > span:first-child,
-.anulados .monto {
-  text-decoration: line-through;
-  color: var(--texto-tenue);
+.vacio {
+  margin: 0;
+  font-size: 0.92rem;
+  color: var(--texto-suave);
 }
 
 .linea-saldo {
   display: flex;
+  align-items: center;
   justify-content: space-between;
-  font-size: 1.1rem;
+  padding: 14px 16px;
+  font-weight: 600;
+  background: var(--fondo);
+  border-radius: 12px;
+}
+
+.linea-saldo strong {
+  font-size: 1.25rem;
+}
+
+.ayuda {
+  margin: 0;
+}
+
+.titulo-anulados {
+  font-size: 1rem;
+  color: var(--texto-suave);
+}
+
+.anulados .fila {
+  cursor: default;
+}
+
+.anulados .fila-titulo,
+.anulados .fila-valor {
+  text-decoration: line-through;
+  color: var(--texto-tenue);
 }
 
 .pie {
@@ -453,5 +766,52 @@ h3 {
 
 .valor-fijo strong {
   font-size: 1.4rem;
+}
+
+/* Celulares angostos */
+@media (max-width: 360px) {
+  .portada-valor {
+    font-size: 2rem;
+  }
+
+  .portada-avatar {
+    width: 42px;
+    height: 42px;
+    margin-right: 10px;
+  }
+
+  .redondo {
+    width: 48px;
+    height: 48px;
+  }
+
+  .redondo + .redondo {
+    margin-left: 8px;
+  }
+
+  .abonar {
+    margin-right: 8px;
+    font-size: 0.95rem;
+    white-space: nowrap;
+  }
+
+  /* Sin el ícono, "Registrar abono" cabe en un renglón junto a Llamar y WhatsApp */
+  .abonar svg {
+    display: none;
+  }
+
+  .portada-nombres span {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .portada-estado {
+    padding: 3px 10px;
+  }
+
+  .fila {
+    padding-right: 88px;
+  }
 }
 </style>

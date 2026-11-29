@@ -30,8 +30,8 @@ export default defineConfig({
       injectRegister: false,
       includeAssets: ['favicon.svg'],
       workbox: {
-        // La letra Nunito también queda guardada para verse igual sin internet (solo el alfabeto latino: tildes y ñ incluidas)
-        globPatterns: ['**/*.{js,css,html,svg,png}', 'assets/nunito-latin-wght-normal-*.woff2'],
+        // La letra Outfit también queda guardada para verse igual sin internet (solo el alfabeto latino: tildes y ñ incluidas)
+        globPatterns: ['**/*.{js,css,html,svg,png}', 'assets/outfit-latin-wght-normal-*.woff2'],
       },
       manifest: {
         name: 'Cierre de Caja',

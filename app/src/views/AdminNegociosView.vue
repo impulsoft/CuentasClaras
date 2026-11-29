@@ -1,20 +1,31 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRoute } from 'vue-router'
-import { IconAlertTriangle, IconBuildingStore, IconChevronRight, IconCircleCheck, IconLock, IconPhone, IconPlus, IconSearch, IconUser } from '@tabler/icons-vue'
+import {
+  IconAlertTriangle,
+  IconBuildingStore,
+  IconCalendarDue,
+  IconChevronRight,
+  IconCircleCheck,
+  IconLock,
+  IconPhone,
+  IconPlus,
+  IconReceipt,
+  IconSearch,
+  IconUser,
+} from '@tabler/icons-vue'
 import AdminNavegacion from '../components/AdminNavegacion.vue'
 import BarraSuperior from '../components/BarraSuperior.vue'
 import CampoPesos from '../components/CampoPesos.vue'
 import HojaInferior from '../components/HojaInferior.vue'
 import { fechaCorta, hoy } from '../calculos'
 import {
-  COLOR_SUSCRIPCION,
   contarGrupos,
+  haceCuanto,
   filtrarNegocios,
   GRUPOS,
   negocioDesactivado,
   NOMBRE_SUSCRIPCION,
-  textoUltimoCierre,
   useAdminApi,
   type GrupoNegocio,
   type NegocioAdmin,
@@ -54,6 +65,29 @@ const grupos = computed(() => GRUPOS.filter((g) => g.valor === 'todos' || g.valo
 // Si el grupo escogido se queda sin negocios (por ejemplo, después de "Ya pagó"), se vuelve a "Todos"
 const filtroActivo = computed(() => (filtro.value === 'todos' || cuenta.value[filtro.value] > 0 || cargando.value ? filtro.value : 'todos'))
 const visibles = computed(() => filtrarNegocios(negocios.value, filtroActivo.value, busqueda.value))
+
+/*
+ * Cómo se ve cada negocio en la lista: el color de su estado (el círculo, la etiqueta y la barrita),
+ * cuándo vence y su último cierre. La barrita muestra cuánto le queda de la mensualidad (30 días).
+ */
+type Tono = 'bien' | 'aviso' | 'mal' | 'apagado'
+function estadoDe(n: NegocioAdmin): { texto: string; tono: Tono } {
+  if (negocioDesactivado(n)) return { texto: 'Desactivado', tono: 'apagado' }
+  if (n.estado === 'bloqueado') return { texto: 'Bloqueado', tono: 'mal' }
+  const e = n.suscripcion.estado
+  return { texto: NOMBRE_SUSCRIPCION[e], tono: e === 'activa' ? 'bien' : e === 'por_vencer' ? 'aviso' : 'mal' }
+}
+
+function vencimientoDe(n: NegocioAdmin): string {
+  const { vence_el: vence, dias } = n.suscripcion
+  if (!vence || dias === null) return 'Sin pagos'
+  if (dias < 0) return `Venció el ${fechaCorta(vence)}`
+  if (dias === 0) return 'Vence hoy'
+  return `Vence el ${fechaCorta(vence)}`
+}
+
+const cierreDe = (n: NegocioAdmin) => (n.actividad.ultimo_cierre ? `Cierre ${haceCuanto(n.actividad.ultimo_cierre, hoy())}` : 'Sin cierres')
+const restante = (n: NegocioAdmin) => Math.max(0, Math.min(100, ((n.suscripcion.dias ?? 0) / 30) * 100))
 
 const iniciales = (nombre: string) =>
   nombre
@@ -124,15 +158,29 @@ const campos = [
         <button class="boton-texto" @click="cargar">Reintentar</button>
       </p>
 
-      <div class="encabezado">
-        <label v-if="negocios.length > 4" class="campo buscar">
-          <span class="control">
-            <IconSearch class="icono" :size="22" aria-hidden="true" />
-            <input v-model="busqueda" type="search" placeholder="Buscar negocio o dueño" aria-label="Buscar negocio o dueño" />
-          </span>
-        </label>
-        <button class="boton nuevo" @click="abrirRegistro"><IconPlus :size="22" :stroke-width="2.5" aria-hidden="true" /> Nuevo</button>
-      </div>
+      <!-- Resumen: cuántos hay por estado y el botón para registrar uno nuevo -->
+      <section class="resumen" aria-label="Resumen de negocios">
+        <div class="resumen-fila">
+          <div>
+            <span class="resumen-nombre">Sus negocios</span>
+            <strong class="resumen-total monto">{{ cargando ? '–' : negocios.length }}</strong>
+          </div>
+          <span class="resumen-icono" aria-hidden="true"><IconBuildingStore :size="26" /></span>
+        </div>
+        <div class="resumen-estados">
+          <button type="button" class="estado-cifra bien" @click="filtro = 'al_dia'"><strong>{{ cuenta.al_dia }}</strong>Al día</button>
+          <button type="button" class="estado-cifra aviso" @click="filtro = 'por_vencer'"><strong>{{ cuenta.por_vencer }}</strong>Por vencer</button>
+          <button type="button" class="estado-cifra mal" @click="filtro = 'vencidos'"><strong>{{ cuenta.vencidos }}</strong>Vencidos</button>
+        </div>
+        <button class="boton nuevo" @click="abrirRegistro"><IconPlus :size="22" :stroke-width="2.5" aria-hidden="true" /> Nuevo negocio</button>
+      </section>
+
+      <label v-if="negocios.length" class="campo buscar">
+        <span class="control">
+          <IconSearch class="icono" :size="22" aria-hidden="true" />
+          <input v-model="busqueda" type="search" placeholder="Buscar negocio o dueño" aria-label="Buscar negocio o dueño" />
+        </span>
+      </label>
 
       <!-- Filtro por estado: aparece cuando hay negocios en más de un grupo -->
       <div v-if="grupos.length > 2" class="filtros" role="group" aria-label="Mostrar negocios">
@@ -153,25 +201,30 @@ const campos = [
       <section v-else-if="!negocios.length && !error" class="tarjeta vacio">
         <span class="icono-grande" aria-hidden="true"><IconBuildingStore :size="30" /></span>
         <h3>Registre su primer negocio</h3>
-        <p class="suave">Toque «Nuevo» para crear el negocio, la cuenta del dueño y su primer pago.</p>
+        <p class="suave">Toque «Nuevo negocio» para crear el negocio, la cuenta del dueño y su primer pago.</p>
       </section>
       <p v-else-if="negocios.length && !visibles.length" class="suave centro">Ningún negocio coincide con la búsqueda.</p>
 
+      <!-- Cada negocio en su tarjeta -->
       <ul v-else-if="visibles.length" class="lista">
         <li v-for="n in visibles" :key="n.id">
-          <RouterLink :to="{ name: 'admin-negocio', params: { id: n.id } }" class="fila">
-            <span class="avatar" aria-hidden="true">{{ iniciales(n.nombre) }}</span>
-            <span class="datos">
-              <strong>{{ n.nombre }}</strong>
-              <span class="suave pequeno">{{ n.dueno?.nombre }} · {{ textoUltimoCierre(n, hoy()) }}</span>
-              <span class="estado">
-                <span v-if="n.estado === 'bloqueado'" class="etiqueta peligro">Bloqueado</span>
-                <span v-else-if="negocioDesactivado(n)" class="etiqueta no_abrio">Desactivado</span>
-                <span v-else class="etiqueta" :class="COLOR_SUSCRIPCION[n.suscripcion.estado]">{{ NOMBRE_SUSCRIPCION[n.suscripcion.estado] }}</span>
-                <span v-if="n.suscripcion.vence_el" class="suave pequeno">vence el {{ fechaCorta(n.suscripcion.vence_el) }}</span>
+          <RouterLink :to="{ name: 'admin-negocio', params: { id: n.id } }" class="negocio" :class="estadoDe(n).tono">
+            <span class="fila-superior">
+              <span class="avatar" aria-hidden="true">{{ iniciales(n.nombre) }}</span>
+              <span class="nombres">
+                <strong>{{ n.nombre }}</strong>
+                <span class="dueno">{{ n.dueno?.nombre ?? 'Sin dueño' }}</span>
               </span>
+              <span class="etiqueta-estado">{{ estadoDe(n).texto }}</span>
             </span>
-            <IconChevronRight class="flecha" :size="20" aria-hidden="true" />
+            <span class="datos">
+              <span><IconCalendarDue :size="17" aria-hidden="true" />{{ vencimientoDe(n) }}</span>
+              <span><IconReceipt :size="17" aria-hidden="true" />{{ cierreDe(n) }}</span>
+              <IconChevronRight class="flecha" :size="18" aria-hidden="true" />
+            </span>
+            <span v-if="n.suscripcion.dias !== null && estadoDe(n).tono !== 'apagado'" class="barrita" aria-hidden="true">
+              <span :style="{ width: `${restante(n)}%` }" />
+            </span>
           </RouterLink>
         </li>
       </ul>
@@ -230,29 +283,100 @@ const campos = [
   color: var(--texto-suave);
 }
 
-/* Búsqueda y "Nuevo" en el mismo renglón. Sin "gap" en flex (Android 7) */
-.encabezado {
-  display: flex;
-  align-items: flex-end;
+/* ---------- Resumen ---------- */
+.resumen {
+  display: grid;
+  gap: 14px;
+  padding: 18px 16px 16px;
+  color: #ffffff;
+  border-radius: var(--radio-tarjeta);
+  background-color: var(--verde-700);
+  background-image:
+    radial-gradient(circle at 100% 0%, rgb(46 186 140 / 0.5), transparent 55%),
+    radial-gradient(rgb(255 255 255 / 0.08) 1px, transparent 1.6px);
+  background-size: auto, 20px 20px;
+  box-shadow: 0 10px 24px rgb(15 110 86 / 0.25);
 }
 
-.buscar {
-  flex: 1;
-  min-width: 0;
-  margin-right: 10px;
+.resumen-fila {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.resumen-nombre {
+  display: block;
+  font-size: 0.88rem;
+  color: rgb(255 255 255 / 0.8);
+}
+
+.resumen-total {
+  font-size: 2.2rem;
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.resumen-icono {
+  width: 52px;
+  height: 52px;
+  display: grid;
+  place-items: center;
+  border-radius: 16px;
+  background: rgb(255 255 255 / 0.14);
+}
+
+/* Las tres cifras por estado: al tocarlas filtran la lista */
+.resumen-estados {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+/* El botón no es contenedor grid ni flex (Android 7): la cifra va en un bloque */
+.estado-cifra {
+  display: block;
+  padding: 10px 12px;
+  font: inherit;
+  font-size: 0.8rem;
+  text-align: left;
+  color: rgb(255 255 255 / 0.85);
+  background: rgb(255 255 255 / 0.1);
+  border: 1px solid rgb(255 255 255 / 0.14);
+  border-radius: 12px;
+  cursor: pointer;
+}
+
+.estado-cifra strong {
+  display: block;
+  font-size: 1.35rem;
+  line-height: 1.2;
+  color: #ffffff;
+}
+
+.estado-cifra.aviso strong {
+  color: #ffd38a;
+}
+
+.estado-cifra.mal strong {
+  color: #ffb4ad;
+}
+
+.nuevo {
+  width: 100%;
+  color: var(--verde-800);
+  background: #ffffff;
+  box-shadow: none;
+}
+
+.nuevo:hover {
+  background: var(--verde-50);
 }
 
 .buscar input {
   padding-left: 46px;
 }
 
-.nuevo {
-  min-height: 52px;
-  margin-left: auto;
-  padding: 10px 18px;
-}
-
-/* Botones del filtro en un renglón que se desliza de lado */
+/* ---------- Filtros ---------- */
 .filtros {
   display: flex;
   overflow-x: auto;
@@ -302,79 +426,166 @@ const campos = [
   color: rgb(255 255 255 / 0.7);
 }
 
-/* Una sola tarjeta con renglones */
+/* ---------- Tarjeta de cada negocio ---------- */
 .lista {
   list-style: none;
   margin: 0;
-  padding: 0 0 0 14px;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+
+/* Colores por estado: el círculo, la etiqueta y la barrita */
+.negocio {
+  --tono: var(--verde-700);
+  --tono-fondo: var(--verde-50);
+  position: relative;
+  display: grid;
+  gap: 12px;
+  padding: 14px 14px 16px;
+  overflow: hidden;
+  color: inherit;
+  text-decoration: none;
   background: var(--superficie);
   border: 1px solid var(--linea);
   border-radius: var(--radio-tarjeta);
   box-shadow: var(--sombra-1);
-  overflow: hidden;
+  transition-property: transform;
+  transition-duration: 150ms;
 }
 
-.lista li + li .fila {
-  border-top: 1px solid var(--linea);
+.negocio:active {
+  transform: scale(0.98);
 }
 
-.fila {
+.negocio.aviso {
+  --tono: #a86207;
+  --tono-fondo: #fdf0db;
+}
+
+.negocio.mal {
+  --tono: var(--error);
+  --tono-fondo: var(--error-fondo);
+}
+
+.negocio.apagado {
+  --tono: var(--texto-suave);
+  --tono-fondo: var(--superficie-suave);
+}
+
+/* Sin "gap" en flex (Android 7): márgenes */
+.fila-superior {
   display: flex;
   align-items: center;
-  padding: 14px 12px 14px 0;
-  color: inherit;
-  text-decoration: none;
-}
-
-.fila:active {
-  background: var(--superficie-suave);
 }
 
 .avatar {
-  width: 44px;
-  height: 44px;
+  width: 46px;
+  height: 46px;
   flex: none;
   margin-right: 12px;
   display: grid;
   place-items: center;
-  border-radius: 12px;
-  font-size: 0.9rem;
-  font-weight: 650;
-  color: var(--verde-700);
-  background: var(--verde-50);
+  border-radius: 14px;
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--tono);
+  background: var(--tono-fondo);
 }
 
-.datos {
+.nombres {
   flex: 1;
   min-width: 0;
   display: grid;
 }
 
-.datos > strong {
+.nombres strong {
+  font-size: 1.05rem;
   font-weight: 600;
 }
 
-.datos > strong,
-.datos > span {
+.nombres strong,
+.dueno {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.estado {
-  display: flex;
-  align-items: center;
-  margin-top: 6px;
+.dueno {
+  font-size: 0.88rem;
+  color: var(--texto-suave);
 }
 
-.estado .etiqueta {
-  margin-right: 8px;
+.etiqueta-estado {
+  flex: none;
+  margin-left: 10px;
+  padding: 3px 10px;
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--tono);
+  background: var(--tono-fondo);
+  border-radius: var(--radio-pildora);
+}
+
+/* Vencimiento y último cierre, con ícono */
+.datos {
+  display: flex;
+  align-items: center;
+  padding-top: 10px;
+  border-top: 1px solid var(--linea);
+  font-size: 0.85rem;
+  color: var(--texto-suave);
+}
+
+.datos > span {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  margin-right: 14px;
+  white-space: nowrap;
+}
+
+.datos svg {
+  flex: none;
+  margin-right: 5px;
+  color: var(--texto-tenue);
 }
 
 .flecha {
-  flex: none;
-  margin-left: 8px;
+  margin-left: auto;
   color: var(--texto-tenue);
+}
+
+/* Barrita: cuánto le queda de la mensualidad */
+.barrita {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 4px;
+  background: var(--tono-fondo);
+}
+
+.barrita span {
+  display: block;
+  height: 100%;
+  background: var(--tono);
+}
+
+/* Celulares angostos: los dos datos uno debajo del otro */
+@media (max-width: 360px) {
+  .datos {
+    flex-wrap: wrap;
+  }
+
+  .datos > span {
+    margin-bottom: 4px;
+  }
+
+  /* Toda la tarjeta se toca: la flechita sobra y quedaba sola en otro renglón */
+  .flecha {
+    display: none;
+  }
 }
 
 .centro {

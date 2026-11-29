@@ -24,6 +24,8 @@ class UsuarioController extends Controller
         'usuario.regex' => 'Use solo letras, números, puntos, guiones o guiones bajos, sin espacios.',
         'usuario.min' => 'El usuario debe tener al menos 4 caracteres.',
         'usuario.unique' => 'Ese usuario ya existe. Escoja otro.',
+        'email.email' => 'Escriba un correo válido, por ejemplo nombre@gmail.com.',
+        'email.unique' => 'Ese correo ya lo tiene otra cuenta.',
         'max' => 'Este dato es demasiado largo.',
     ];
 
@@ -104,6 +106,8 @@ class UsuarioController extends Controller
             'nombre' => ['required', 'string', 'max:100'],
             'usuario' => ['required', 'regex:/^[a-z0-9._-]+$/i', 'min:4', 'max:50', Rule::unique('users', 'usuario')->ignore($usuario?->id)],
             'telefono' => ['nullable', 'regex:/^\d{7,15}$/'],
+            // Para recuperar la contraseña por correo
+            'email' => ['nullable', 'email', 'max:100', Rule::unique('users', 'email')->ignore($usuario?->id)],
         ];
     }
 
@@ -129,6 +133,7 @@ class UsuarioController extends Controller
             'nombre' => $u->nombre,
             'usuario' => $u->usuario,
             'telefono' => $u->telefono,
+            'email' => $u->email,
             'rol' => $u->rol,
             'activo' => $u->activo,
             'debe_cambiar_contrasena' => $u->debe_cambiar_contrasena,

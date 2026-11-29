@@ -46,7 +46,6 @@ const resumen = computed(() => {
     const d = diario.value
     return {
       total: d.desglose.total,
-      detalle: `${d.diasConCierre} ${d.diasConCierre === 1 ? 'día cerrado' : 'días cerrados'}`,
       mejor: d.mejor ? { texto: `${mayuscula(diaSemana(d.mejor))} ${fechaLarga(d.mejor)}`, valor: d.dias.find((x) => x.fecha === d.mejor)!.total } : null,
       peor: d.peor ? { texto: `${mayuscula(diaSemana(d.peor))} ${fechaLarga(d.peor)}`, valor: d.dias.find((x) => x.fecha === d.peor)!.total } : null,
       desglose: d.desglose,
@@ -57,7 +56,6 @@ const resumen = computed(() => {
     const valor = (clave: string) => m.meses.find((x) => x.clave === clave)!.desglose.total
     return {
       total: m.desglose.total,
-      detalle: `Total del año ${anio.value}`,
       mejor: m.mejor ? { texto: nombreDelMes(m.mejor), valor: valor(m.mejor) } : null,
       peor: m.peor ? { texto: nombreDelMes(m.peor), valor: valor(m.peor) } : null,
       desglose: m.desglose,
@@ -74,7 +72,7 @@ const resumen = computed(() => {
     }),
     { efectivo: 0, nequi: 0, otros: 0, sinDetalle: 0, total: 0 },
   )
-  return { total, detalle: 'Todos los años', mejor: null, peor: null, desglose }
+  return { total, mejor: null, peor: null, desglose }
 })
 
 const barras = computed<Barra[]>(() => {
@@ -181,6 +179,16 @@ const textoPeriodo = computed(() => {
 const cambio = (c: number | null) => (c === null ? '—' : `${c >= 0 ? '+' : '−'}${porcentaje(Math.abs(c))}`)
 
 const titulos = { dia: 'Día a día', mes: 'Mes a mes', anio: 'Año a año' }
+// Cifras pequeñas de la portada: cuántos días (meses, años) tuvieron ventas y el promedio
+const unidades = { dia: ['día', 'días'], mes: ['mes', 'meses'], anio: ['año', 'años'] }
+// Encima del total: qué se está sumando (los días cerrados ya salen en la cifra de abajo)
+const textoTotal = computed(() =>
+  vista.value === 'dia' ? (esActual.value ? 'Vendido en lo que va del mes' : 'Vendido en el mes') : vista.value === 'mes' ? `Vendido en ${anio.value}` : 'Vendido en todos los años',
+)
+const textoConCierre = computed(() => {
+  const [uno, varios] = unidades[vista.value]
+  return `${conCierre.value === 1 ? uno : varios} con ${vista.value === 'dia' ? 'cierre' : 'ventas'}`
+})
 const nombresMejor = { dia: ['Día de mayor venta', 'Día de menor venta'], mes: ['Mes de mayor venta', 'Mes de menor venta'], anio: ['', ''] }
 </script>
 
@@ -192,30 +200,49 @@ const nombresMejor = { dia: ['Día de mayor venta', 'Día de menor venta'], mes:
       </button>
     </div>
 
-    <section class="tarjeta">
+    <!-- Portada: el periodo, lo vendido y dos cifras -->
+    <section class="portada" aria-label="Resumen del periodo">
       <nav v-if="vista !== 'anio'" class="periodo" aria-label="Cambiar de periodo">
-        <button class="flecha" :aria-label="vista === 'dia' ? 'Mes anterior' : 'Año anterior'" @click="mover(-1)"><IconChevronLeft :size="26" /></button>
+        <button type="button" class="flecha" :aria-label="vista === 'dia' ? 'Mes anterior' : 'Año anterior'" @click="mover(-1)">
+          <IconChevronLeft :size="24" />
+        </button>
         <h2>{{ etiquetaPeriodo }}</h2>
-        <button class="flecha" :aria-label="vista === 'dia' ? 'Mes siguiente' : 'Año siguiente'" :disabled="esActual" @click="mover(1)"><IconChevronRight :size="26" /></button>
+        <button type="button" class="flecha" :aria-label="vista === 'dia' ? 'Mes siguiente' : 'Año siguiente'" :disabled="esActual" @click="mover(1)">
+          <IconChevronRight :size="24" />
+        </button>
       </nav>
-
       <div class="total">
-        <span class="suave">{{ resumen.detalle }}</span>
-        <strong class="monto">{{ pesos(resumen.total) }}</strong>
+        <span class="total-nombre">{{ textoTotal }}</span>
+        <strong class="total-valor monto">{{ pesos(resumen.total) }}</strong>
       </div>
+      <div class="portada-cifras">
+        <div class="portada-cifra">
+          <strong class="monto">{{ conCierre }}</strong>
+          <span>{{ textoConCierre }}</span>
+        </div>
+        <div class="portada-cifra">
+          <strong class="monto">{{ conCierre ? pesos(promedio) : '–' }}</strong>
+          <span>Promedio por {{ unidades[vista][0] }}</span>
+        </div>
+      </div>
+    </section>
 
+    <!-- Gráfica, y el mejor y el peor -->
+    <section class="tarjeta">
       <GraficaBarras v-model="seleccionada" :barras="barras" />
 
       <ul v-if="resumen.mejor || resumen.peor" class="extremos">
-        <li v-if="resumen.mejor">
-          <IconTrendingUp :size="22" aria-hidden="true" />
-          <span><span class="suave pequeno">▲ {{ nombresMejor[vista][0] }}</span><strong>{{ resumen.mejor.texto }}</strong></span>
-          <span class="monto">{{ pesos(resumen.mejor.valor) }}</span>
+        <li v-if="resumen.mejor" class="mejor">
+          <span class="extremo-icono" aria-hidden="true"><IconTrendingUp :size="20" /></span>
+          <span class="extremo-nombre">▲ {{ nombresMejor[vista][0] }}</span>
+          <strong class="extremo-valor monto">{{ pesos(resumen.mejor.valor) }}</strong>
+          <span class="extremo-fecha">{{ resumen.mejor.texto }}</span>
         </li>
-        <li v-if="resumen.peor">
-          <IconTrendingDown :size="22" aria-hidden="true" />
-          <span><span class="suave pequeno">▼ {{ nombresMejor[vista][1] }}</span><strong>{{ resumen.peor.texto }}</strong></span>
-          <span class="monto">{{ pesos(resumen.peor.valor) }}</span>
+        <li v-if="resumen.peor" class="peor">
+          <span class="extremo-icono" aria-hidden="true"><IconTrendingDown :size="20" /></span>
+          <span class="extremo-nombre">▼ {{ nombresMejor[vista][1] }}</span>
+          <strong class="extremo-valor monto">{{ pesos(resumen.peor.valor) }}</strong>
+          <span class="extremo-fecha">{{ resumen.peor.texto }}</span>
         </li>
       </ul>
       <p v-if="vista === 'mes' && resumen.mejor" class="suave pequeno">El mes en curso no cuenta para el de menor venta porque todavía no termina.</p>
@@ -287,6 +314,7 @@ const nombresMejor = { dia: ['Día de mayor venta', 'Día de menor venta'], mes:
       </template>
       <ul v-if="!plegable || listaAbierta" class="filas">
         <li v-for="f in filas" :key="f.clave" :class="{ apagado: f.apagado }">
+          <i class="fila-punto" aria-hidden="true" />
           <span class="nombre">{{ f.nombre }}</span>
           <span v-if="f.extra" class="suave pequeno">{{ f.extra }}</span>
           <span class="monto">{{ f.valor }}</span>
@@ -330,11 +358,35 @@ const nombresMejor = { dia: ['Día de mayor venta', 'Día de menor venta'], mes:
   box-shadow: 0 1px 3px rgb(16 24 20 / 0.1);
 }
 
+/* ---------- Portada (mismo estilo que las demás pantallas) ---------- */
+.portada {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  padding: 14px 12px;
+  color: #ffffff;
+  border-radius: var(--radio-tarjeta);
+  background-color: var(--verde-700);
+  background-image:
+    radial-gradient(circle at 100% 0%, rgb(46 186 140 / 0.5), transparent 55%),
+    radial-gradient(rgb(255 255 255 / 0.08) 1px, transparent 1.6px);
+  background-size: auto, 20px 20px;
+  box-shadow: 0 10px 24px rgb(15 110 86 / 0.25);
+}
+
 .periodo {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+}
+
+.periodo h2 {
+  flex: 1;
+  min-width: 0;
+  margin: 0 8px;
+  font-size: 1.05rem;
+  font-weight: 600;
+  text-align: center;
 }
 
 .flecha {
@@ -343,11 +395,15 @@ const nombresMejor = { dia: ['Día de mayor venta', 'Día de menor venta'], mes:
   flex: none;
   display: grid;
   place-items: center;
-  color: var(--texto-suave);
-  background: none;
-  border: 1px solid var(--linea);
-  border-radius: 12px;
+  color: #ffffff;
+  background: rgb(255 255 255 / 0.14);
+  border: 1px solid rgb(255 255 255 / 0.2);
+  border-radius: 14px;
   cursor: pointer;
+}
+
+.flecha:hover:not(:disabled) {
+  background: rgb(255 255 255 / 0.22);
 }
 
 .flecha:disabled {
@@ -357,44 +413,99 @@ const nombresMejor = { dia: ['Día de mayor venta', 'Día de menor venta'], mes:
 
 .total {
   display: grid;
-  gap: 2px;
+  text-align: center;
 }
 
-.total strong {
-  font-size: 2rem;
+.total-nombre {
+  font-size: 0.85rem;
+  color: rgb(255 255 255 / 0.8);
+}
+
+.total-valor {
+  font-size: 2.2rem;
   font-weight: 700;
   letter-spacing: -0.03em;
   line-height: 1.1;
 }
 
+.portada-cifras {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.portada-cifra {
+  display: grid;
+  min-width: 0;
+  padding: 10px 12px;
+  font-size: 0.78rem;
+  color: rgb(255 255 255 / 0.8);
+  background: rgb(255 255 255 / 0.1);
+  border: 1px solid rgb(255 255 255 / 0.14);
+  border-radius: 12px;
+}
+
+.portada-cifra strong {
+  font-size: 1.15rem;
+  color: #ffffff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ---------- Mejor y peor: dos tarjetitas ---------- */
 .extremos {
   list-style: none;
   margin: 0;
   padding: 0;
   display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(118px, 1fr));
   gap: 8px;
 }
 
 .extremos li {
+  --tono: var(--verde-700);
+  --tono-fondo: var(--verde-50);
   display: grid;
-  grid-template-columns: 22px minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 10px;
-  padding: 10px 12px;
-  border-radius: var(--radio-control);
-  background: var(--superficie);
-  border: 1px solid var(--linea);
+  align-content: start;
+  min-width: 0;
+  padding: 12px;
+  background: var(--fondo);
+  border-radius: 14px;
+}
+
+.extremos li.peor {
+  --tono: var(--error);
+  --tono-fondo: var(--error-fondo);
+}
+
+.extremo-icono {
+  width: 34px;
+  height: 34px;
+  margin-bottom: 8px;
+  display: grid;
+  place-items: center;
+  color: var(--tono);
+  background: var(--tono-fondo);
+  border-radius: 10px;
+}
+
+.extremo-nombre {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--tono);
+}
+
+.extremo-valor {
+  font-size: 1.2rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.extremo-fecha {
+  font-size: 0.82rem;
+  line-height: 1.3;
   color: var(--texto-suave);
-}
-
-.extremos li > span:nth-child(2) {
-  display: grid;
-  color: var(--texto);
-}
-
-.extremos .monto {
-  font-weight: 650;
-  color: var(--texto);
 }
 
 .dos-anios {
@@ -468,11 +579,28 @@ const nombresMejor = { dia: ['Día de mayor venta', 'Día de menor venta'], mes:
 
 .filas li {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: 10px;
-  min-height: 40px;
+  min-height: 44px;
   padding: 8px 0;
   border-bottom: 1px solid var(--linea);
+}
+
+.filas li:last-child {
+  border-bottom: none;
+}
+
+/* Puntico verde en los que tienen ventas; gris en los que no */
+.fila-punto {
+  width: 8px;
+  height: 8px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--verde-600);
+}
+
+.filas li.apagado .fila-punto {
+  background: var(--borde-campo);
 }
 
 /* Botón para abrir o cerrar la lista día a día (o mes a mes) */

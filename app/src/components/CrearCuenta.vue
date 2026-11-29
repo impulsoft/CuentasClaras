@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { reactive, ref, watch } from 'vue'
-import { IconAlertTriangle, IconPhone, IconUser, IconUserPlus } from '@tabler/icons-vue'
+import { IconAlertTriangle, IconMail, IconPhone, IconUser, IconUserPlus } from '@tabler/icons-vue'
 import HojaInferior from './HojaInferior.vue'
 import { useAdminApi, type CuentaUsuario } from '../admin'
 import { ErrorApi } from '../api'
@@ -13,7 +13,7 @@ const props = defineProps<{ abierta: boolean; negocio?: { id: string; nombre: st
 const emit = defineEmits<{ cerrar: []; creada: [cuenta: CuentaUsuario] }>()
 const api = useAdminApi()
 
-const datos = reactive({ nombre: '', usuario: '', telefono: '' })
+const datos = reactive({ nombre: '', usuario: '', telefono: '', email: '' })
 const errores = ref<ErrorApi | null>(null)
 const enviando = ref(false)
 const creada = ref<{ cuenta: CuentaUsuario; temporal: string } | null>(null)
@@ -22,7 +22,7 @@ watch(
   () => props.abierta,
   (abierta) => {
     if (!abierta) return
-    Object.assign(datos, { nombre: '', usuario: '', telefono: '' })
+    Object.assign(datos, { nombre: '', usuario: '', telefono: '', email: '' })
     errores.value = null
     creada.value = null
   },
@@ -38,8 +38,8 @@ async function enviar() {
   try {
     const telefono = datos.telefono.trim() || null
     const respuesta = props.negocio
-      ? await api.crearCuenta(props.negocio.id, { nombre: datos.nombre, usuario: datos.usuario, telefono })
-      : await api.crearAdmin({ nombre: datos.nombre, usuario: datos.usuario })
+      ? await api.crearCuenta(props.negocio.id, { nombre: datos.nombre, usuario: datos.usuario, telefono, email: datos.email.trim() || null })
+      : await api.crearAdmin({ nombre: datos.nombre, usuario: datos.usuario, email: datos.email.trim() || null })
     creada.value = { cuenta: respuesta.usuario, temporal: respuesta.contrasena_temporal }
   } catch (e) {
     errores.value = e instanceof ErrorApi ? e : new ErrorApi('Ocurrió un error. Intente de nuevo.', 500)
@@ -86,6 +86,14 @@ function cerrar() {
           <input v-model="datos.telefono" inputmode="numeric" autocomplete="off" placeholder="Ej.: 3101234567" />
         </span>
         <span v-if="errores?.de('telefono')" class="error">{{ errores.de('telefono') }}</span>
+      </label>
+      <label class="campo">
+        Correo (para recuperar la contraseña)
+        <span class="control">
+          <IconMail class="icono" :size="22" aria-hidden="true" />
+          <input v-model="datos.email" type="email" inputmode="email" autocomplete="off" autocapitalize="off" placeholder="Ej.: nombre@gmail.com" />
+        </span>
+        <span v-if="errores?.de('email')" class="error">{{ errores.de('email') }}</span>
       </label>
       <p v-if="errores && Object.keys(errores.errores).length === 0" class="mensaje error" role="alert">
         <IconAlertTriangle :size="20" aria-hidden="true" />{{ errores.message }}

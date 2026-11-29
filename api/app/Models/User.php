@@ -12,8 +12,8 @@ use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Carbon;
 use Laravel\Sanctum\HasApiTokens;
 
-#[Fillable(['negocio_id', 'rol', 'nombre', 'usuario', 'telefono', 'password', 'activo', 'desactivado_en', 'debe_cambiar_contrasena', 'sesiones_validas_desde', 'terminos_aceptados_en', 'codigo_recuperacion', 'codigo_recuperacion_en'])]
-#[Hidden(['password', 'remember_token', 'codigo_recuperacion'])]
+#[Fillable(['negocio_id', 'rol', 'nombre', 'usuario', 'telefono', 'password', 'activo', 'desactivado_en', 'debe_cambiar_contrasena', 'sesiones_validas_desde', 'terminos_aceptados_en', 'codigo_recuperacion', 'codigo_recuperacion_en', 'email', 'recuperar_token', 'recuperar_vence_en'])]
+#[Hidden(['password', 'remember_token', 'codigo_recuperacion', 'recuperar_token'])]
 class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */
@@ -39,6 +39,8 @@ class User extends Authenticatable
             'sesiones_validas_desde' => 'datetime',
             'codigo_recuperacion' => 'hashed',
             'codigo_recuperacion_en' => 'datetime',
+            'recuperar_token' => 'hashed',
+            'recuperar_vence_en' => 'datetime',
         ];
     }
 

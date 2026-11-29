@@ -31,6 +31,16 @@ x-entorno-api: &entorno-api
   ADMIN_USUARIO: ${ADMIN_USUARIO:-admin}
   ADMIN_CONTRASENA: ${ADMIN_CONTRASENA:?Falta ADMIN_CONTRASENA}
   CORS_ORIGENES: ${CORS_ORIGENES:?Falta CORS_ORIGENES}
+  # Página web de la app: el correo para recuperar la contraseña lleva un enlace a ella
+  APP_WEB_URL: ${APP_WEB_URL:-}
+  # Correo de envío (recuperar la contraseña). Sin configurar, los correos solo quedan en el registro
+  MAIL_MAILER: ${MAIL_MAILER:-log}
+  MAIL_HOST: ${MAIL_HOST:-}
+  MAIL_PORT: ${MAIL_PORT:-587}
+  MAIL_USERNAME: ${MAIL_USERNAME:-}
+  MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+  MAIL_FROM_ADDRESS: ${MAIL_FROM_ADDRESS:-}
+  MAIL_FROM_NAME: Cierre de Caja
   # El proxy de Dokploy (Traefik) está en las redes internas de Docker. No usar "*" (ver bootstrap/app.php).
   PROXIES_CONFIABLES: 10.0.0.0/8,172.16.0.0/12,192.168.0.0/16
 

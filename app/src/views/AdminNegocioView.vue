@@ -2,9 +2,12 @@
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import {
   IconAlertTriangle,
+  IconBrandWhatsapp,
   IconCalendarEvent,
   IconChartBar,
+  IconChevronRight,
   IconCash,
+  IconPhone,
   IconDownload,
   IconLock,
   IconLockOpen,
@@ -22,7 +25,7 @@ import MesesSuscripcion from '../components/MesesSuscripcion.vue'
 import HojaInferior from '../components/HojaInferior.vue'
 import RegistrarPagoSuscripcion from '../components/RegistrarPagoSuscripcion.vue'
 import { fechaCorta, fechaLarga, hoy, pesos } from '../calculos'
-import { COLOR_SUSCRIPCION, haceCuanto, necesitaAyuda, NOMBRE_SUSCRIPCION, textoVencimiento, useAdminApi, type CuentaUsuario, type DetalleNegocio, type PagoSuscripcion } from '../admin'
+import { enlaceCobro, haceCuanto, necesitaAyuda, negocioDesactivado, NOMBRE_SUSCRIPCION, textoVencimiento, useAdminApi, type CuentaUsuario, type DetalleNegocio, type PagoSuscripcion } from '../admin'
 import { ErrorApi } from '../api'
 import { useDialogoStore } from '../stores/dialogo'
 
@@ -46,6 +49,33 @@ onMounted(cargar)
 watch(() => props.id, cargar)
 
 const conAnio = (fecha: string) => `${fechaLarga(fecha)} de ${fecha.slice(0, 4)}`
+
+/*
+ * Encabezado: el estado del negocio con su color, lo que le queda de la mensualidad (barrita de
+ * 30 días) y los atajos para llamar o escribirle por WhatsApp al dueño.
+ */
+const estado = computed(() => {
+  const n = negocio.value!
+  if (negocioDesactivado(n)) return { texto: 'Desactivado', tono: 'apagado' }
+  if (n.estado === 'bloqueado') return { texto: 'Bloqueado', tono: 'mal' }
+  const e = n.suscripcion.estado
+  return { texto: NOMBRE_SUSCRIPCION[e], tono: e === 'activa' ? 'bien' : e === 'por_vencer' ? 'aviso' : 'mal' }
+})
+const restante = computed(() => Math.max(0, Math.min(100, ((negocio.value?.suscripcion.dias ?? 0) / 30) * 100)))
+const telefono = computed(() => (negocio.value?.dueno?.telefono ?? negocio.value?.telefono ?? '').replace(/\D/g, ''))
+// Si está por vencer o vencido, el WhatsApp ya lleva el recordatorio de pago escrito
+const enlaceWhatsApp = computed(() => {
+  const n = negocio.value!
+  if (n.suscripcion.estado === 'por_vencer' || n.suscripcion.estado === 'vencida') return enlaceCobro(n)
+  return telefono.value ? `https://wa.me/57${telefono.value}` : null
+})
+const iniciales = (nombre: string) =>
+  nombre
+    .split(' ')
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((p) => p[0]!.toUpperCase())
+    .join('')
 
 // Acciones que solo cambian un estado, con su confirmación
 async function hacer(accion: 'bloquear' | 'desbloquear') {
@@ -156,7 +186,7 @@ const borrando = ref(false)
 const normalizar = (texto: string) =>
   texto
     .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
+    .replace(/[\u0300-\u036f]/g, '')
     .trim()
     .replace(/\s+/g, ' ')
     .toLowerCase()
@@ -221,20 +251,83 @@ async function retirar() {
           Si no renueva, sus datos se borrarán el {{ conAnio(negocio.datos_se_borran_el) }}. Llame al negocio para preguntarle qué hacer.
         </p>
 
-        <!-- RF-08 / RF-09 -->
-        <section class="tarjeta">
-          <div class="encabezado">
-            <h2>Suscripción</h2>
-            <span class="etiqueta" :class="COLOR_SUSCRIPCION[negocio.suscripcion.estado]">{{ NOMBRE_SUSCRIPCION[negocio.suscripcion.estado] }}</span>
+        <!-- Encabezado: quién es, cómo va su mensualidad y lo que más se hace (RF-08, RF-09) -->
+        <section class="portada" :class="estado.tono" aria-label="Resumen del negocio">
+          <div class="portada-fila">
+            <span class="portada-avatar" aria-hidden="true">{{ iniciales(negocio.nombre) }}</span>
+            <span class="portada-nombres">
+              <h2>{{ negocio.nombre }}</h2>
+              <span>{{ negocio.dueno?.nombre ?? 'Sin dueño' }}</span>
+            </span>
+            <span class="portada-estado">{{ estado.texto }}</span>
           </div>
-          <div class="vence" :class="negocio.suscripcion.estado">
+
+          <div class="portada-vence">
             <strong>{{ textoVencimiento(negocio.suscripcion.dias) }}</strong>
             <span v-if="negocio.suscripcion.vence_el">Al día hasta el {{ conAnio(negocio.suscripcion.vence_el) }}</span>
-            <span v-if="negocio.suscripcion.inicio_el" class="pequeno">Cliente desde el {{ conAnio(negocio.suscripcion.inicio_el) }}</span>
           </div>
-          <button class="boton" @click="pagando = true"><IconCash :size="22" aria-hidden="true" /> Registrar pago</button>
+          <span v-if="negocio.suscripcion.dias !== null" class="portada-barra" aria-hidden="true">
+            <span :style="{ width: `${restante}%` }" />
+          </span>
 
-          <h3>Pagos por mes</h3>
+          <div class="portada-acciones">
+            <button type="button" class="boton pagar" @click="pagando = true"><IconCash :size="22" aria-hidden="true" /> Registrar pago</button>
+            <a v-if="telefono" class="redondo" :href="`tel:${telefono}`" aria-label="Llamar al dueño"><IconPhone :size="22" aria-hidden="true" /></a>
+            <a v-if="enlaceWhatsApp" class="redondo" :href="enlaceWhatsApp" target="_blank" rel="noopener" aria-label="Escribirle por WhatsApp">
+              <IconBrandWhatsapp :size="22" aria-hidden="true" />
+            </a>
+          </div>
+          <span v-if="negocio.suscripcion.inicio_el" class="portada-cliente">Cliente desde el {{ conAnio(negocio.suscripcion.inicio_el) }}</span>
+        </section>
+
+        <!-- RF-07 / RF-44: sus números -->
+        <section class="cifras" aria-label="Sus números">
+          <div class="cifra">
+            <span class="cifra-nombre">Último cierre</span>
+            <strong :class="{ alerta: necesitaAyuda(negocio, hoy()) }">
+              {{ negocio.actividad.ultimo_cierre ? haceCuanto(negocio.actividad.ultimo_cierre, hoy()) : 'Ninguno' }}
+            </strong>
+            <span class="cifra-nota">{{ negocio.actividad.ultimo_cierre ? fechaLarga(negocio.actividad.ultimo_cierre) : 'Todavía no ha cerrado' }}</span>
+          </div>
+          <div class="cifra">
+            <span class="cifra-nombre">Usó la app</span>
+            <strong>{{ negocio.actividad.ultima_conexion ? haceCuanto(negocio.actividad.ultima_conexion, hoy()) : 'Todavía no' }}</strong>
+            <span class="cifra-nota">con internet</span>
+          </div>
+          <div class="cifra">
+            <span class="cifra-nombre">Le deben sus clientes</span>
+            <strong class="monto">{{ pesos(negocio.deudas.por_cobrar) }}</strong>
+            <span class="cifra-nota">
+              {{ negocio.deudas.deudores }} {{ negocio.deudas.deudores === 1 ? 'deudor' : 'deudores' }}<template v-if="negocio.deudas.vencidos">
+                · {{ negocio.deudas.vencidos }} {{ negocio.deudas.vencidos === 1 ? 'vencido' : 'vencidos' }}</template
+              >
+            </span>
+          </div>
+          <div class="cifra">
+            <span class="cifra-nombre">Mensualidad</span>
+            <strong class="monto">{{ negocio.ultimo_valor ? pesos(negocio.ultimo_valor) : '–' }}</strong>
+            <span class="cifra-nota">último pago</span>
+          </div>
+        </section>
+        <p class="suave pequeno nota-deudores">Los nombres y teléfonos de los deudores solo los ve el dueño.</p>
+
+        <!-- Consulta de sus cierres y análisis (solo lectura) -->
+        <nav class="accesos" aria-label="Información del negocio">
+          <RouterLink :to="{ name: 'admin-cierres', params: { id } }" class="acceso">
+            <span class="acceso-icono" aria-hidden="true"><IconCalendarEvent :size="22" /></span>
+            <span class="acceso-textos"><strong>Cierres</strong><span>Calendario del mes</span></span>
+            <IconChevronRight class="acceso-flecha" :size="18" aria-hidden="true" />
+          </RouterLink>
+          <RouterLink :to="{ name: 'admin-analisis', params: { id } }" class="acceso">
+            <span class="acceso-icono" aria-hidden="true"><IconChartBar :size="22" /></span>
+            <span class="acceso-textos"><strong>Análisis</strong><span>Ventas y Excel</span></span>
+            <IconChevronRight class="acceso-flecha" :size="18" aria-hidden="true" />
+          </RouterLink>
+        </nav>
+
+        <!-- RF-09: los pagos de la suscripción, mes a mes -->
+        <section class="tarjeta">
+          <h2>Pagos por mes</h2>
           <template v-if="negocio.pagos.length">
             <MesesSuscripcion :pagos="negocio.pagos" :hoy="hoy()" :cliente-desde="negocio.suscripcion.inicio_el" @anular="anular" />
             <button v-if="negocio.pagos.length > 1" type="button" class="boton-texto ver-lista" :aria-expanded="listaPagos" @click="listaPagos = !listaPagos">
@@ -244,42 +337,7 @@ async function retirar() {
               <FilaPagoSuscripcion v-for="p in negocio.pagos" :key="p.id" :pago="p" @anular="anular" />
             </ul>
           </template>
-          <p v-else class="suave">Todavía no hay pagos registrados.</p>
-        </section>
-
-        <!-- RF-07 / RF-44 -->
-        <section class="tarjeta">
-          <h2>Sus números</h2>
-          <!-- Actividad: si dejó de registrar, conviene llamarlo -->
-          <ul class="actividad">
-            <li>
-              <span class="suave">Último cierre</span>
-              <strong :class="{ alerta: necesitaAyuda(negocio, hoy()) }">
-                {{ negocio.actividad.ultimo_cierre ? `${fechaLarga(negocio.actividad.ultimo_cierre)} (${haceCuanto(negocio.actividad.ultimo_cierre, hoy())})` : 'Todavía ninguno' }}
-              </strong>
-            </li>
-            <li>
-              <span class="suave">Usó la app con internet</span>
-              <strong>{{ negocio.actividad.ultima_conexion ? haceCuanto(negocio.actividad.ultima_conexion, hoy()) : 'Todavía no' }}</strong>
-            </li>
-          </ul>
-          <div class="dos-botones">
-            <RouterLink :to="{ name: 'admin-cierres', params: { id } }" class="boton secundario">
-              <IconCalendarEvent :size="22" aria-hidden="true" /> Cierres
-            </RouterLink>
-            <RouterLink :to="{ name: 'admin-analisis', params: { id } }" class="boton secundario">
-              <IconChartBar :size="22" aria-hidden="true" /> Análisis
-            </RouterLink>
-          </div>
-          <div class="recuadro deudas">
-            <span class="suave">Le deben sus clientes</span>
-            <strong class="monto">{{ pesos(negocio.deudas.por_cobrar) }}</strong>
-            <span class="suave pequeno">
-              {{ negocio.deudas.deudores }} {{ negocio.deudas.deudores === 1 ? 'deudor' : 'deudores' }} · {{ negocio.deudas.vencidos }}
-              {{ negocio.deudas.vencidos === 1 ? 'con deuda vencida' : 'con deudas vencidas' }}
-            </span>
-          </div>
-          <p class="suave pequeno">Los nombres y teléfonos de los deudores solo los ve el dueño.</p>
+          <p v-else class="suave">Todavía no hay pagos registrados. Toque «Registrar pago» arriba.</p>
         </section>
 
         <!-- RF-05: cada persona del negocio con su propia cuenta -->
@@ -368,6 +426,323 @@ async function retirar() {
 </template>
 
 <style scoped>
+/* ---------- Encabezado (portada) ---------- */
+.portada {
+  --tono: #ffffff;
+  display: grid;
+  /* La columna no crece más que la pantalla (sin esto, en 320 px se salía por la derecha) */
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  padding: 18px 16px 16px;
+  color: #ffffff;
+  border-radius: var(--radio-tarjeta);
+  background-color: var(--verde-700);
+  background-image:
+    radial-gradient(circle at 100% 0%, rgb(46 186 140 / 0.5), transparent 55%),
+    radial-gradient(rgb(255 255 255 / 0.08) 1px, transparent 1.6px);
+  background-size: auto, 20px 20px;
+  box-shadow: 0 10px 24px rgb(15 110 86 / 0.25);
+}
+
+/* Vencido o bloqueado: el encabezado en rojo oscuro; desactivado, en gris */
+.portada.mal {
+  background-color: #8f2a2a;
+  background-image:
+    radial-gradient(circle at 100% 0%, rgb(226 75 74 / 0.45), transparent 55%),
+    radial-gradient(rgb(255 255 255 / 0.08) 1px, transparent 1.6px);
+  box-shadow: 0 10px 24px rgb(143 42 42 / 0.25);
+}
+
+.portada.aviso {
+  background-color: #8a5a0b;
+  background-image:
+    radial-gradient(circle at 100% 0%, rgb(239 159 39 / 0.5), transparent 55%),
+    radial-gradient(rgb(255 255 255 / 0.08) 1px, transparent 1.6px);
+  box-shadow: 0 10px 24px rgb(138 90 11 / 0.25);
+}
+
+.portada.apagado {
+  background-color: #4a524e;
+  background-image: radial-gradient(rgb(255 255 255 / 0.08) 1px, transparent 1.6px);
+  background-size: 20px 20px;
+  box-shadow: none;
+}
+
+/* Sin "gap" en flex (Android 7): márgenes */
+.portada-fila {
+  display: flex;
+  align-items: center;
+}
+
+.portada-avatar {
+  width: 48px;
+  height: 48px;
+  flex: none;
+  margin-right: 12px;
+  display: grid;
+  place-items: center;
+  font-weight: 700;
+  border-radius: 14px;
+  background: rgb(255 255 255 / 0.16);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.2);
+}
+
+.portada-nombres {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+}
+
+.portada-nombres h2 {
+  font-size: 1.2rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.portada-nombres span {
+  font-size: 0.88rem;
+  color: rgb(255 255 255 / 0.8);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.portada-estado {
+  flex: none;
+  margin-left: 10px;
+  padding: 4px 12px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--verde-800);
+  background: #ffffff;
+  border-radius: var(--radio-pildora);
+}
+
+.portada.mal .portada-estado {
+  color: var(--error);
+}
+
+.portada.aviso .portada-estado {
+  color: #8a5a0b;
+}
+
+.portada.apagado .portada-estado {
+  color: var(--texto-suave);
+}
+
+.portada-vence {
+  display: grid;
+}
+
+.portada-vence strong {
+  font-size: 1.7rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+}
+
+.portada-vence span {
+  font-size: 0.92rem;
+  color: rgb(255 255 255 / 0.85);
+}
+
+/* Barrita: cuánto le queda de la mensualidad */
+.portada-barra {
+  display: block;
+  height: 6px;
+  margin-top: -4px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: rgb(255 255 255 / 0.2);
+}
+
+.portada-barra span {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: #ffffff;
+}
+
+.portada-acciones {
+  display: flex;
+}
+
+.pagar {
+  flex: 1;
+  min-width: 0;
+  color: var(--verde-800);
+  background: #ffffff;
+  box-shadow: none;
+}
+
+.portada.mal .pagar {
+  color: var(--error);
+}
+
+.portada.aviso .pagar {
+  color: #8a5a0b;
+}
+
+.pagar:hover {
+  background: var(--superficie-suave);
+}
+
+.redondo {
+  width: 54px;
+  height: 54px;
+  flex: none;
+  margin-left: 10px;
+  display: grid;
+  place-items: center;
+  color: #ffffff;
+  text-decoration: none;
+  background: rgb(255 255 255 / 0.14);
+  border: 1px solid rgb(255 255 255 / 0.22);
+  border-radius: var(--radio-control);
+}
+
+.portada-cliente {
+  font-size: 0.8rem;
+  color: rgb(255 255 255 / 0.7);
+}
+
+/* Celulares pequeños: todo un poco más compacto para que quepa en una línea */
+@media (max-width: 360px) {
+  .portada {
+    padding: 16px 14px 14px;
+  }
+
+  .portada-avatar {
+    width: 42px;
+    height: 42px;
+    margin-right: 10px;
+  }
+
+  .portada-nombres h2 {
+    font-size: 1.05rem;
+  }
+
+  .portada-estado {
+    padding: 3px 10px;
+  }
+
+  .portada-vence strong {
+    font-size: 1.45rem;
+  }
+
+  .portada-vence span {
+    font-size: 0.85rem;
+  }
+
+  .redondo {
+    width: 48px;
+    height: 48px;
+    margin-left: 8px;
+  }
+}
+
+/* ---------- Cifras ---------- */
+.cifras {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.cifra {
+  display: grid;
+  align-content: start;
+  gap: 2px;
+  padding: 14px;
+  background: var(--superficie);
+  border: 1px solid var(--linea);
+  border-radius: var(--radio-tarjeta);
+  box-shadow: var(--sombra-1);
+}
+
+.cifra-nombre {
+  font-size: 0.8rem;
+  font-weight: 500;
+  color: var(--texto-suave);
+}
+
+.cifra strong {
+  font-size: 1.2rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+
+.cifra strong.alerta {
+  color: var(--error);
+}
+
+.cifra-nota {
+  font-size: 0.75rem;
+  color: var(--texto-tenue);
+}
+
+.nota-deudores {
+  margin-top: -6px;
+  text-align: center;
+}
+
+/* ---------- Accesos a cierres y análisis ---------- */
+.accesos {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.acceso {
+  position: relative;
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  color: inherit;
+  text-decoration: none;
+  background: var(--superficie);
+  border: 1px solid var(--linea);
+  border-radius: var(--radio-tarjeta);
+  box-shadow: var(--sombra-1);
+  transition-property: transform;
+  transition-duration: 150ms;
+}
+
+.acceso:active {
+  transform: scale(0.97);
+}
+
+.acceso-icono {
+  width: 42px;
+  height: 42px;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  color: var(--verde-700);
+  background: var(--verde-50);
+}
+
+.acceso-textos {
+  display: grid;
+}
+
+.acceso-textos strong {
+  font-weight: 600;
+}
+
+.acceso-textos span {
+  font-size: 0.8rem;
+  color: var(--texto-suave);
+}
+
+.acceso-flecha {
+  position: absolute;
+  top: 16px;
+  right: 12px;
+  color: var(--texto-tenue);
+}
+
 .encabezado {
   display: flex;
   align-items: center;

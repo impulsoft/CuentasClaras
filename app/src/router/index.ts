@@ -23,10 +23,12 @@ const AdminCierresView = () => import('../views/AdminCierresView.vue')
 const AdminRecaudoView = () => import('../views/AdminRecaudoView.vue')
 const AdminUsuariosView = () => import('../views/AdminUsuariosView.vue')
 const AdminNegociosView = () => import('../views/AdminNegociosView.vue')
+const RestablecerView = () => import('../views/RestablecerView.vue')
 
 declare module 'vue-router' {
   interface RouteMeta {
     publica?: boolean
+    siempre?: boolean // se abre con o sin sesión (el enlace del correo para cambiar la contraseña)
     rol?: 'admin' | 'dueno'
   }
 }
@@ -39,6 +41,7 @@ const router = createRouter({
   scrollBehavior: (destino, origen, guardada) => guardada ?? (destino.path === origen.path ? false : { top: 0 }),
   routes: [
     { path: '/entrar', name: 'entrar', component: EntrarView, meta: { publica: true } },
+    { path: '/restablecer', name: 'restablecer', component: RestablecerView, meta: { siempre: true } },
     { path: '/terminos', name: 'terminos', component: TerminosView, meta: { rol: 'dueno' } },
     { path: '/', name: 'inicio', component: InicioView, meta: { rol: 'dueno' } },
     { path: '/deudores', name: 'deudores', component: DeudoresView, meta: { rol: 'dueno' } },
@@ -61,6 +64,7 @@ const router = createRouter({
 
 router.beforeEach((destino) => {
   const sesion = useSesionStore()
+  if (destino.meta.siempre) return true
 
   if (!sesion.conSesion) {
     return destino.meta.publica ? true : { name: 'entrar' }

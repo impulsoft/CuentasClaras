@@ -100,17 +100,33 @@ const emit = defineEmits<{ cerrar: []; enviar: [] }>()
   grid-column: 1 / -1;
 }
 
+/*
+ * Animación: en el celular la ventana sube desde el borde de abajo y frena suave al llegar,
+ * mientras el fondo se oscurece; al cerrar baja un poco más rápido. En el computador (centrada)
+ * sube un poco y crece levemente. Solo se animan transform y opacity (fluido en Android 7).
+ * El fondo y la ventana duran lo mismo: Vue espera al fondo para quitarla.
+ */
+.hoja-enter-active,
+.hoja-enter-active .hoja {
+  transition-duration: 380ms;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.hoja-leave-active,
+.hoja-leave-active .hoja {
+  transition-duration: 260ms;
+  transition-timing-function: cubic-bezier(0.4, 0, 1, 1);
+}
+
 .hoja-enter-active,
 .hoja-leave-active {
   transition-property: opacity;
-  transition-duration: 200ms;
 }
 
 .hoja-enter-active .hoja,
 .hoja-leave-active .hoja {
-  transition-property: transform;
-  transition-duration: 240ms;
-  transition-timing-function: cubic-bezier(0.2, 0.9, 0.3, 1);
+  transition-property: transform, opacity;
+  will-change: transform;
 }
 
 .hoja-enter-from,
@@ -118,11 +134,33 @@ const emit = defineEmits<{ cerrar: []; enviar: [] }>()
   opacity: 0;
 }
 
-.hoja-enter-from .hoja {
-  transform: translateY(40px);
+.hoja-enter-from .hoja,
+.hoja-leave-to .hoja {
+  transform: translateY(100%);
 }
 
-.hoja-leave-to .hoja {
-  transform: translateY(12px);
+@media (min-width: 600px) {
+  .hoja-enter-from .hoja,
+  .hoja-leave-to .hoja {
+    opacity: 0;
+    transform: translateY(24px) scale(0.97);
+  }
+}
+
+/*
+ * Con "reducir movimiento" (Windows con los efectos de animación apagados) la regla general de
+ * style.css deja las transiciones en 0 y la ventana aparecía de golpe. Este movimiento es suave y
+ * ayuda a entender de dónde sale la ventana, así que se mantiene (como el panel del día).
+ */
+@media (prefers-reduced-motion: reduce) {
+  .hoja-enter-active.hoja-enter-active,
+  .hoja-enter-active.hoja-enter-active .hoja {
+    transition-duration: 380ms !important;
+  }
+
+  .hoja-leave-active.hoja-leave-active,
+  .hoja-leave-active.hoja-leave-active .hoja {
+    transition-duration: 260ms !important;
+  }
 }
 </style>

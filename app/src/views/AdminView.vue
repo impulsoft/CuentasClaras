@@ -1,6 +1,16 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import { IconAlertTriangle, IconBrandWhatsapp, IconChevronRight, IconCircleCheck, IconLifebuoy, IconPhone } from '@tabler/icons-vue'
+import {
+  IconAlertTriangle,
+  IconBrandWhatsapp,
+  IconChevronRight,
+  IconCircleCheck,
+  IconClockHour4,
+  IconLifebuoy,
+  IconPhone,
+  IconShieldCheck,
+  IconAlertOctagon,
+} from '@tabler/icons-vue'
 import AdminNavegacion from '../components/AdminNavegacion.vue'
 import BarraSuperior from '../components/BarraSuperior.vue'
 import RegistrarPagoSuscripcion from '../components/RegistrarPagoSuscripcion.vue'
@@ -61,23 +71,41 @@ async function cargar() {
 }
 onMounted(cargar)
 
+// Saludo según la hora y solo el primer nombre
+const saludo = (() => {
+  const hora = new Date().getHours()
+  return hora < 12 ? 'Buenos días' : hora < 19 ? 'Buenas tardes' : 'Buenas noches'
+})()
+const primerNombre = computed(() => sesion.usuario?.nombre?.split(' ')[0] ?? '')
+
 const mesActual = nombreMes(Number(hoy().slice(5, 7)))
+// Mini gráfico de los últimos meses: la barra del mes actual en blanco y una letra por mes debajo
 const barras = computed(() => {
   const meses = recaudo.value?.meses ?? []
   const maximo = Math.max(1, ...meses.map((m) => m.total))
-  return meses.map((m, i) => ({ mes: m.mes, alto: Math.max(4, (m.total / maximo) * 100), actual: i === meses.length - 1 }))
+  return meses.map((m, i) => ({
+    mes: m.mes,
+    letra: nombreMes(Number(m.mes.slice(5, 7))).slice(0, 3),
+    alto: Math.max(6, (m.total / maximo) * 100),
+    actual: i === meses.length - 1,
+  }))
+})
+// Lo del mes pasado, para comparar
+const mesPasado = computed(() => {
+  const meses = recaudo.value?.meses ?? []
+  return meses.length > 1 ? meses[meses.length - 2]!.total : null
 })
 
 // Las cifras se cuentan igual que el filtro de "Negocios"; al tocarlas se abre esa lista filtrada
 const cuenta = computed(() => contarGrupos(negocios.value))
 const cifras = computed(() => [
-  { valor: cuenta.value.al_dia, texto: 'Al día', clase: 'activo', grupo: 'al_dia' },
-  { valor: cuenta.value.por_vencer, texto: 'Por vencer', clase: 'aviso', grupo: 'por_vencer' },
-  { valor: cuenta.value.vencidos, texto: 'Vencidos', clase: 'peligro', grupo: 'vencidos' },
+  { valor: cuenta.value.al_dia, texto: 'Al día', clase: 'bien', grupo: 'al_dia', icono: IconShieldCheck },
+  { valor: cuenta.value.por_vencer, texto: 'Por vencer', clase: 'aviso', grupo: 'por_vencer', icono: IconClockHour4 },
+  { valor: cuenta.value.vencidos, texto: 'Vencidos', clase: 'mal', grupo: 'vencidos', icono: IconAlertOctagon },
 ])
 
 /*
- * Requieren atención, en una sola tarjeta:
+ * Requieren atención, en una sola tarjeta y separados por tipo:
  * - vencidos (RF-11): cobrar, "Ya pagó" o bloquear
  * - por vencer: un recordatorio a tiempo evita tener que bloquear
  * - sin cierres: llevan días sin registrar; una llamada evita que dejen de usar la app
@@ -87,6 +115,14 @@ const proximos = computed(() => porVencer(negocios.value))
 const ayudar = computed(() => porAyudar(negocios.value, hoy()))
 const pendientes = computed(() => vencidos.value.length + proximos.value.length + ayudar.value.length)
 const telefonoDe = (n: NegocioAdmin) => (n.dueno?.telefono ?? n.telefono ?? '').replace(/\D/g, '')
+
+const iniciales = (nombre: string) =>
+  nombre
+    .split(' ')
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((p) => p[0]!.toUpperCase())
+    .join('')
 
 const pagando = ref<NegocioAdmin | null>(null)
 async function alPagar() {
@@ -120,13 +156,14 @@ async function bloquear(negocio: NegocioAdmin) {
     </BarraSuperior>
 
     <main class="pantalla ancha">
-      <section v-if="sinCodigo" class="tarjeta aviso-codigo" aria-label="Código de recuperación">
-        <p>
-          <IconLifebuoy :size="22" aria-hidden="true" class="icono-codigo" />
-          <strong>Cree su código de recuperación.</strong> Si un día olvida la contraseña, con ese código pone una nueva sin ayuda. Solo se
-          puede crear ahora, mientras puede entrar.
-        </p>
-        <button class="boton secundario" @click="barra?.crearCodigo()">Crear mi código</button>
+      <!-- Recordatorio del código de recuperación: compacto, con el botón al lado -->
+      <section v-if="sinCodigo" class="aviso-codigo" aria-label="Código de recuperación">
+        <span class="aviso-icono" aria-hidden="true"><IconLifebuoy :size="22" /></span>
+        <div class="aviso-texto">
+          <strong>Cree su código de recuperación</strong>
+          <p>Si olvida la contraseña, con él pone una nueva sin ayuda. Solo se puede crear mientras puede entrar.</p>
+          <button type="button" class="aviso-boton" @click="barra?.crearCodigo()">Crear mi código</button>
+        </div>
       </section>
 
       <p v-if="error" class="mensaje error" role="alert">
@@ -134,90 +171,108 @@ async function bloquear(negocio: NegocioAdmin) {
         <button class="boton-texto" @click="cargar">Reintentar</button>
       </p>
 
-      <!-- RF-13: lo recaudado este mes, con los últimos meses en un mini gráfico -->
-      <RouterLink :to="{ name: 'admin-recaudo' }" class="tarjeta recaudado">
-        <span class="recaudado-nombre">Recaudado en {{ mesActual }}</span>
-        <span class="recaudado-fila">
-          <strong class="recaudado-valor monto">{{ sinDatos ? '–' : pesos(resumen?.recaudado_mes ?? 0) }}</strong>
+      <!-- RF-13: saludo y lo recaudado este mes, con los últimos meses en un mini gráfico -->
+      <RouterLink :to="{ name: 'admin-recaudo' }" class="portada" aria-label="Ver lo recaudado mes a mes">
+        <span class="portada-fila">
+          <span class="saludo">{{ saludo }}<template v-if="primerNombre">, {{ primerNombre }}</template></span>
           <span class="ver">Mes a mes <IconChevronRight :size="16" aria-hidden="true" /></span>
         </span>
+        <span class="portada-fila">
+          <span class="portada-cifra">
+            <span class="portada-nombre">Recaudado en {{ mesActual }}</span>
+            <strong class="portada-valor monto">{{ sinDatos ? '–' : pesos(resumen?.recaudado_mes ?? 0) }}</strong>
+            <span v-if="mesPasado !== null" class="portada-comparar">{{ pesos(mesPasado) }} el mes pasado</span>
+          </span>
+        </span>
         <span v-if="barras.length" class="mini" aria-hidden="true">
-          <span v-for="b in barras" :key="b.mes" :class="{ actual: b.actual }" :style="{ height: `${b.alto}%` }" />
+          <span v-for="b in barras" :key="b.mes" class="mini-mes" :class="{ actual: b.actual }">
+            <span class="mini-hueco"><i :style="{ height: `${b.alto}%` }" /></span>
+            <span class="mini-letra">{{ b.letra }}</span>
+          </span>
         </span>
       </RouterLink>
 
+      <!-- Negocios por estado: al tocarlos se abre la lista filtrada -->
       <section class="cifras" aria-label="Negocios por estado">
-        <RouterLink v-for="c in cifras" :key="c.texto" :to="{ name: 'admin-negocios', query: { grupo: c.grupo } }" class="cifra">
-          <span class="valor monto" :class="c.clase">{{ sinDatos ? '–' : c.valor }}</span>
+        <RouterLink v-for="c in cifras" :key="c.texto" :to="{ name: 'admin-negocios', query: { grupo: c.grupo } }" class="cifra" :class="c.clase">
+          <span class="cifra-icono" aria-hidden="true"><component :is="c.icono" :size="20" /></span>
+          <strong class="cifra-valor monto">{{ sinDatos ? '–' : c.valor }}</strong>
           <span class="cifra-texto">{{ c.texto }}</span>
         </RouterLink>
       </section>
 
       <!-- Lo que hay que hacer hoy -->
-      <section v-if="!cargando && !error" class="tarjeta atencion" aria-label="Requieren atención">
+      <section v-if="!cargando && !error" class="tarjeta atencion" aria-labelledby="titulo-atencion">
         <div class="atencion-titulo">
-          <h2>Requieren atención</h2>
-          <span v-if="pendientes" class="etiqueta peligro">{{ pendientes }}</span>
+          <h2 id="titulo-atencion">Requieren atención</h2>
+          <span v-if="pendientes" class="contador">{{ pendientes }}</span>
         </div>
 
         <p v-if="!pendientes" class="todo-bien">
-          <IconCircleCheck :size="22" aria-hidden="true" />
-          Todo en orden: nadie vencido, nadie por vencer y todos están haciendo sus cierres.
+          <span class="todo-bien-icono" aria-hidden="true"><IconCircleCheck :size="26" /></span>
+          <span><strong>Todo en orden</strong>Nadie vencido, nadie por vencer y todos están haciendo sus cierres.</span>
         </p>
 
-        <ul class="lista">
-          <!-- RF-11: vencidos -->
-          <li v-for="n in vencidos" :key="`v-${n.id}`" class="renglon">
-            <span class="punto peligro" aria-hidden="true" />
-            <div class="renglon-cuerpo">
-              <strong>{{ n.nombre }}</strong>
-              <span class="motivo">{{ textoVencimiento(n.suscripcion.dias) }}<template v-if="n.estado === 'bloqueado'"> · bloqueado</template></span>
-              <div class="acciones">
-                <a v-if="enlaceCobro(n)" class="accion whatsapp" :href="enlaceCobro(n)!" target="_blank" rel="noopener">
-                  <IconBrandWhatsapp :size="18" aria-hidden="true" /> Cobrar
-                </a>
-                <button type="button" class="accion principal" @click="pagando = n">Ya pagó</button>
-                <button v-if="n.estado !== 'bloqueado'" type="button" class="accion peligro" @click="bloquear(n)">Bloquear</button>
+        <!-- RF-11: vencidos -->
+        <div v-if="vencidos.length" class="grupo mal">
+          <h3 class="grupo-titulo"><i class="punto" aria-hidden="true" />Vencidos · {{ vencidos.length }}</h3>
+          <ul class="lista">
+            <li v-for="n in vencidos" :key="`v-${n.id}`" class="renglon">
+              <span class="avatar" aria-hidden="true">{{ iniciales(n.nombre) }}</span>
+              <div class="renglon-cuerpo">
+                <RouterLink :to="{ name: 'admin-negocio', params: { id: n.id } }" class="nombre">{{ n.nombre }}</RouterLink>
+                <span class="motivo">{{ textoVencimiento(n.suscripcion.dias) }}<template v-if="n.estado === 'bloqueado'"> · bloqueado</template></span>
+                <div class="acciones">
+                  <button type="button" class="accion principal" @click="pagando = n">Ya pagó</button>
+                  <a v-if="enlaceCobro(n)" class="accion whatsapp" :href="enlaceCobro(n)!" target="_blank" rel="noopener">
+                    <IconBrandWhatsapp :size="18" aria-hidden="true" /> Cobrar
+                  </a>
+                  <button v-if="n.estado !== 'bloqueado'" type="button" class="accion peligro" @click="bloquear(n)">Bloquear</button>
+                </div>
               </div>
-            </div>
-          </li>
+            </li>
+          </ul>
+        </div>
 
-          <!-- Por vencer -->
-          <li v-for="n in proximos" :key="`p-${n.id}`" class="renglon">
-            <span class="punto aviso" aria-hidden="true" />
-            <div class="renglon-cuerpo">
-              <strong>{{ n.nombre }}</strong>
-              <span class="motivo">{{ textoVencimiento(n.suscripcion.dias) }}<template v-if="n.ultimo_valor"> · {{ pesos(n.ultimo_valor) }}</template></span>
-              <div class="acciones">
-                <a v-if="enlaceCobro(n)" class="accion whatsapp" :href="enlaceCobro(n)!" target="_blank" rel="noopener">
-                  <IconBrandWhatsapp :size="18" aria-hidden="true" /> Recordar
-                </a>
-                <button type="button" class="accion principal" @click="pagando = n">Ya pagó</button>
+        <!-- Por vencer -->
+        <div v-if="proximos.length" class="grupo aviso">
+          <h3 class="grupo-titulo"><i class="punto" aria-hidden="true" />Por vencer · {{ proximos.length }}</h3>
+          <ul class="lista">
+            <li v-for="n in proximos" :key="`p-${n.id}`" class="renglon">
+              <span class="avatar" aria-hidden="true">{{ iniciales(n.nombre) }}</span>
+              <div class="renglon-cuerpo">
+                <RouterLink :to="{ name: 'admin-negocio', params: { id: n.id } }" class="nombre">{{ n.nombre }}</RouterLink>
+                <span class="motivo">{{ textoVencimiento(n.suscripcion.dias) }}<template v-if="n.ultimo_valor"> · {{ pesos(n.ultimo_valor) }}</template></span>
+                <div class="acciones">
+                  <button type="button" class="accion principal" @click="pagando = n">Ya pagó</button>
+                  <a v-if="enlaceCobro(n)" class="accion whatsapp" :href="enlaceCobro(n)!" target="_blank" rel="noopener">
+                    <IconBrandWhatsapp :size="18" aria-hidden="true" /> Recordar
+                  </a>
+                </div>
               </div>
-            </div>
-          </li>
+            </li>
+          </ul>
+        </div>
 
-          <!-- Sin cierres: necesitan ayuda -->
-          <li v-for="n in ayudar" :key="`a-${n.id}`" class="renglon">
-            <span class="punto neutro" aria-hidden="true" />
-            <div class="renglon-cuerpo">
-              <strong>{{ n.nombre }}</strong>
-              <span class="motivo">{{ textoUltimoCierre(n, hoy()) }}</span>
-              <div v-if="telefonoDe(n)" class="acciones">
-                <a class="accion" :href="`tel:${telefonoDe(n)}`"><IconPhone :size="18" aria-hidden="true" /> Llamar</a>
-                <a class="accion whatsapp" :href="enlaceAyuda(n, hoy()) ?? undefined" target="_blank" rel="noopener">
-                  <IconBrandWhatsapp :size="18" aria-hidden="true" /> WhatsApp
-                </a>
+        <!-- Sin cierres: necesitan ayuda -->
+        <div v-if="ayudar.length" class="grupo neutro">
+          <h3 class="grupo-titulo"><i class="punto" aria-hidden="true" />Sin cierres · {{ ayudar.length }}</h3>
+          <ul class="lista">
+            <li v-for="n in ayudar" :key="`a-${n.id}`" class="renglon">
+              <span class="avatar" aria-hidden="true">{{ iniciales(n.nombre) }}</span>
+              <div class="renglon-cuerpo">
+                <RouterLink :to="{ name: 'admin-negocio', params: { id: n.id } }" class="nombre">{{ n.nombre }}</RouterLink>
+                <span class="motivo">{{ textoUltimoCierre(n, hoy()) }}</span>
+                <div v-if="telefonoDe(n)" class="acciones">
+                  <a class="accion" :href="`tel:${telefonoDe(n)}`"><IconPhone :size="18" aria-hidden="true" /> Llamar</a>
+                  <a class="accion whatsapp" :href="enlaceAyuda(n, hoy()) ?? undefined" target="_blank" rel="noopener">
+                    <IconBrandWhatsapp :size="18" aria-hidden="true" /> WhatsApp
+                  </a>
+                </div>
               </div>
-            </div>
-          </li>
-        </ul>
-
-        <p v-if="pendientes" class="leyenda">
-          <span><i class="punto peligro" /> Vencido</span>
-          <span><i class="punto aviso" /> Por vencer</span>
-          <span><i class="punto neutro" /> Sin cierres</span>
-        </p>
+            </li>
+          </ul>
+        </div>
       </section>
     </main>
 
@@ -234,83 +289,171 @@ async function bloquear(negocio: NegocioAdmin) {
 
 /* ---------- Aviso del código de recuperación ---------- */
 .aviso-codigo {
-  background: var(--aviso-fondo);
-  border-color: #f3dfbd;
-  color: var(--aviso-texto);
-  box-shadow: none;
-}
-
-.aviso-codigo p {
-  margin: 0;
-}
-
-.icono-codigo {
-  margin-right: 6px;
-  vertical-align: -5px;
-}
-
-/* ---------- Recaudado ---------- */
-.recaudado {
-  gap: 2px;
-  color: inherit;
-  text-decoration: none;
-}
-
-.recaudado-nombre {
-  font-size: 0.85rem;
-  font-weight: 500;
-  color: var(--texto-suave);
-}
-
-.recaudado-nombre::first-letter {
-  text-transform: uppercase;
-}
-
-.recaudado-fila {
   display: flex;
-  align-items: baseline;
+  align-items: flex-start;
+  padding: 14px;
+  color: var(--aviso-texto);
+  background: var(--aviso-fondo);
+  border: 1px solid #f3dfbd;
+  border-radius: var(--radio-tarjeta);
+}
+
+.aviso-icono {
+  width: 40px;
+  height: 40px;
+  flex: none;
+  margin-right: 12px;
+  display: grid;
+  place-items: center;
+  color: #b06d0a;
+  background: #ffffff;
+  border-radius: 12px;
+}
+
+.aviso-texto {
+  flex: 1;
+  min-width: 0;
+}
+
+.aviso-texto strong {
+  display: block;
+  font-weight: 700;
+}
+
+.aviso-texto p {
+  margin: 2px 0 10px;
+  font-size: 0.88rem;
+  line-height: 1.4;
+}
+
+.aviso-boton {
+  min-height: 40px;
+  padding: 0 16px;
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: #ffffff;
+  background: #8a5a0b;
+  border: none;
+  border-radius: var(--radio-pildora);
+  cursor: pointer;
+}
+
+.aviso-boton:hover {
+  background: #74490a;
+}
+
+/* ---------- Portada: saludo y recaudado ---------- */
+.portada {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  padding: 18px 16px 14px;
+  color: #ffffff;
+  text-decoration: none;
+  border-radius: var(--radio-tarjeta);
+  background-color: var(--verde-700);
+  background-image:
+    radial-gradient(circle at 100% 0%, rgb(46 186 140 / 0.5), transparent 55%),
+    radial-gradient(rgb(255 255 255 / 0.08) 1px, transparent 1.6px);
+  background-size: auto, 20px 20px;
+  box-shadow: 0 10px 24px rgb(15 110 86 / 0.25);
+}
+
+.saludo {
+  min-width: 0;
+  font-size: 1.05rem;
+  font-weight: 600;
+}
+
+.portada-fila {
+  display: flex;
+  align-items: center;
   justify-content: space-between;
 }
 
-.recaudado-valor {
-  font-size: 1.9rem;
+.portada-cifra {
+  min-width: 0;
+  display: grid;
+}
+
+.portada-nombre,
+.portada-comparar {
+  font-size: 0.85rem;
+  color: rgb(255 255 255 / 0.8);
+}
+
+.portada-nombre::first-letter {
+  text-transform: uppercase;
+}
+
+.portada-valor {
+  font-size: 2.2rem;
   font-weight: 700;
   letter-spacing: -0.03em;
-  line-height: 1.15;
+  line-height: 1.1;
 }
 
 .ver {
   flex: none;
   margin-left: 10px;
-  font-size: 0.88rem;
+  padding: 6px 10px 6px 12px;
+  font-size: 0.82rem;
   font-weight: 600;
-  color: var(--verde-700);
+  white-space: nowrap;
+  background: rgb(255 255 255 / 0.14);
+  border-radius: var(--radio-pildora);
 }
 
 .ver svg {
   vertical-align: -3px;
 }
 
-/* Mini gráfico: una barra por mes, la del mes actual más oscura. Sin "gap" en flex (Android 7) */
+/* Mini gráfico: una barra por mes con su letra; la del mes actual en blanco. Sin "gap" en flex (Android 7) */
 .mini {
   display: flex;
-  align-items: flex-end;
-  height: 40px;
-  margin-top: 10px;
+  margin-top: 2px;
 }
 
-.mini span {
+.mini-mes {
   flex: 1;
-  border-radius: 3px 3px 0 0;
-  background: var(--verde-200);
+  min-width: 0;
+  display: grid;
+  justify-items: stretch;
 }
 
-.mini span + span {
-  margin-left: 6px;
+.mini-mes + .mini-mes {
+  margin-left: 8px;
 }
 
-.mini span.actual {
-  background: var(--verde-700);
+.mini-hueco {
+  display: flex;
+  align-items: flex-end;
+  height: 44px;
+}
+
+.mini-hueco i {
+  display: block;
+  width: 100%;
+  border-radius: 4px 4px 2px 2px;
+  background: rgb(255 255 255 / 0.28);
+}
+
+.actual .mini-hueco i {
+  background: #ffffff;
+}
+
+.mini-letra {
+  margin-top: 4px;
+  font-size: 0.7rem;
+  text-align: center;
+  text-transform: capitalize;
+  color: rgb(255 255 255 / 0.7);
+}
+
+.actual .mini-letra {
+  font-weight: 700;
+  color: #ffffff;
 }
 
 /* ---------- Cifras por estado ---------- */
@@ -321,10 +464,11 @@ async function bloquear(negocio: NegocioAdmin) {
 }
 
 .cifra {
+  --tono: var(--verde-700);
+  --tono-fondo: var(--verde-50);
   display: grid;
-  justify-items: center;
-  gap: 2px;
-  padding: 14px 8px;
+  justify-items: start;
+  padding: 12px;
   color: inherit;
   text-decoration: none;
   background: var(--superficie);
@@ -335,32 +479,42 @@ async function bloquear(negocio: NegocioAdmin) {
   transition-duration: 150ms;
 }
 
+.cifra.aviso {
+  --tono: #b06d0a;
+  --tono-fondo: var(--aviso-fondo);
+}
+
+.cifra.mal {
+  --tono: var(--error);
+  --tono-fondo: var(--error-fondo);
+}
+
 .cifra:active {
   transform: scale(0.97);
 }
 
-.cifra .valor {
-  font-size: 1.7rem;
+.cifra-icono {
+  width: 34px;
+  height: 34px;
+  margin-bottom: 8px;
+  display: grid;
+  place-items: center;
+  color: var(--tono);
+  background: var(--tono-fondo);
+  border-radius: 10px;
+}
+
+.cifra-valor {
+  font-size: 1.6rem;
   font-weight: 700;
   line-height: 1.1;
+  color: var(--tono);
 }
 
 .cifra-texto {
   font-size: 0.8rem;
   font-weight: 500;
   color: var(--texto-suave);
-}
-
-.activo {
-  color: var(--verde-700);
-}
-
-.aviso {
-  color: #b06d0a;
-}
-
-.peligro {
-  color: var(--error);
 }
 
 /* ---------- Requieren atención ---------- */
@@ -373,54 +527,121 @@ async function bloquear(negocio: NegocioAdmin) {
   margin-right: 8px;
 }
 
+.contador {
+  min-width: 26px;
+  height: 26px;
+  padding: 0 8px;
+  display: grid;
+  place-items: center;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #ffffff;
+  background: var(--error);
+  border-radius: var(--radio-pildora);
+}
+
 .todo-bien {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--texto-suave);
+}
+
+.todo-bien strong {
+  display: block;
+  font-size: 1rem;
   color: var(--verde-800);
 }
 
-.todo-bien svg {
+.todo-bien-icono {
+  width: 48px;
+  height: 48px;
   flex: none;
-  margin-right: 10px;
-  color: var(--verde-600);
+  margin-right: 12px;
+  display: grid;
+  place-items: center;
+  color: var(--verde-700);
+  background: var(--verde-50);
+  border-radius: 50%;
+}
+
+/* Cada grupo con su color: rojo vencidos, ámbar por vencer, gris sin cierres */
+.grupo {
+  --tono: var(--error);
+  --tono-fondo: var(--error-fondo);
+  --punto: var(--error);
+}
+
+.grupo.aviso {
+  --tono: #8a5a0b;
+  --tono-fondo: var(--aviso-fondo);
+  --punto: #ef9f27;
+}
+
+.grupo.neutro {
+  --tono: var(--texto-suave);
+  --tono-fondo: var(--superficie-suave);
+  --punto: #b4b2a9;
+}
+
+.grupo + .grupo {
+  padding-top: 14px;
+  border-top: 1px solid var(--linea);
+}
+
+.grupo-titulo {
+  display: flex;
+  align-items: center;
+  margin: 0 0 2px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--tono);
+}
+
+.punto {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 8px;
+  border-radius: 50%;
+  background: var(--punto);
 }
 
 .lista {
   list-style: none;
-  margin: -4px 0 0;
+  margin: 0;
   padding: 0;
 }
 
 .renglon {
   display: flex;
   align-items: flex-start;
-  padding: 14px 0;
-  border-top: 1px solid var(--linea);
+  padding: 12px 0;
 }
 
-.renglon:first-child {
-  border-top: none;
+.renglon + .renglon {
+  border-top: 1px dashed var(--linea);
 }
 
-.punto {
-  display: inline-block;
-  width: 10px;
-  height: 10px;
+.renglon:last-child {
+  padding-bottom: 0;
+}
+
+.avatar {
+  width: 42px;
+  height: 42px;
   flex: none;
-  margin: 7px 12px 0 2px;
-  border-radius: 50%;
-}
-
-.punto.peligro {
-  background: var(--error);
-}
-
-.punto.aviso {
-  background: #ef9f27;
-}
-
-.punto.neutro {
-  background: #b4b2a9;
+  margin-right: 12px;
+  display: grid;
+  place-items: center;
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: var(--tono);
+  background: var(--tono-fondo);
+  border-radius: 13px;
 }
 
 .renglon-cuerpo {
@@ -429,15 +650,17 @@ async function bloquear(negocio: NegocioAdmin) {
   display: grid;
 }
 
-.renglon-cuerpo strong {
+.nombre {
   font-weight: 600;
+  color: var(--texto);
+  text-decoration: none;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .motivo {
-  font-size: 0.88rem;
+  font-size: 0.86rem;
   color: var(--texto-suave);
 }
 
@@ -452,10 +675,10 @@ async function bloquear(negocio: NegocioAdmin) {
   display: inline-flex;
   align-items: center;
   min-height: 40px;
-  margin: 0 6px 6px 0;
-  padding: 0 12px;
+  margin: 0 5px 6px 0;
+  padding: 0 11px;
   font: inherit;
-  font-size: 0.86rem;
+  font-size: 0.84rem;
   font-weight: 600;
   color: var(--texto);
   text-decoration: none;
@@ -484,23 +707,23 @@ async function bloquear(negocio: NegocioAdmin) {
   border-color: rgb(163 45 45 / 0.35);
 }
 
-.leyenda {
-  display: flex;
-  flex-wrap: wrap;
-  padding-top: 10px;
-  border-top: 1px solid var(--linea);
-  font-size: 0.76rem;
-  color: var(--texto-suave);
-}
+/* Celulares pequeños: cifras un poco más compactas */
+@media (max-width: 360px) {
+  .cifra {
+    padding: 10px;
+  }
 
-.leyenda span {
-  margin-right: 14px;
-}
+  .cifra-icono {
+    width: 30px;
+    height: 30px;
+  }
 
-.leyenda .punto {
-  width: 8px;
-  height: 8px;
-  margin: 0 6px 0 0;
-  vertical-align: 0;
+  .cifra-valor {
+    font-size: 1.4rem;
+  }
+
+  .portada-valor {
+    font-size: 1.9rem;
+  }
 }
 </style>

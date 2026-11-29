@@ -1,6 +1,6 @@
 /*
  * Sistema de diseño de Cierre de Caja: limpio y profesional. Fondo neutro, tarjetas blancas con
- * borde fino, letra Inter y el verde solo para acciones y estados buenos.
+ * borde fino, letra Outfit y el verde solo para acciones y estados buenos.
  * Pensado para personas sin experiencia: letras grandes, botones grandes y mensajes amables (RNF-05).
  */
 :root {
@@ -51,11 +51,10 @@
   --sombra-2: 0 1px 2px rgb(16 24 20 / 0.04), 0 4px 12px rgb(16 24 20 / 0.04);
   --sombra-3: 0 16px 48px rgb(16 24 20 / 0.16), 0 2px 6px rgb(16 24 20 / 0.06);
 
-  /* Inter va dentro de la app (main.ts): funciona sin internet y en Android 7 */
-  font-family: 'Inter Variable', 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  /* Outfit va dentro de la app (main.ts): funciona sin internet y en Android 7 */
+  font-family: 'Outfit Variable', 'Outfit', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   font-size: 17px; /* textos claros y grandes (RNF-05) */
   line-height: 1.5;
-  font-feature-settings: 'cv11', 'ss01'; /* "1" y "a" más fáciles de leer en Inter */
   color: var(--texto);
   background: var(--fondo);
   -webkit-font-smoothing: antialiased;
@@ -477,4 +476,16 @@ p {
   background: var(--verde-50);
   border-radius: var(--radio-control);
   user-select: all;
+}
+
+/* Campos que el navegador autocompleta (usuario y contraseña guardados): blancos, no azules */
+.campo input:-webkit-autofill,
+.campo input:-webkit-autofill:hover {
+  -webkit-text-fill-color: var(--texto);
+  -webkit-box-shadow: 0 0 0 1000px var(--superficie) inset;
+  caret-color: var(--texto);
+}
+
+.campo input:-webkit-autofill:focus {
+  -webkit-box-shadow: 0 0 0 1000px var(--superficie) inset, 0 0 0 3px rgb(29 158 117 / 0.16);
 }

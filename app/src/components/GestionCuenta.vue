@@ -19,7 +19,7 @@ const dialogo = useDialogoStore()
 
 const modo = ref<'ver' | 'editar' | 'temporal'>('ver')
 const temporal = ref('')
-const datos = reactive({ nombre: '', usuario: '', telefono: '' })
+const datos = reactive({ nombre: '', usuario: '', telefono: '', email: '' })
 const errores = ref<ErrorApi | null>(null)
 const enviando = ref(false)
 
@@ -42,7 +42,7 @@ const quien = computed(() => (props.cuenta?.rol === 'admin' ? 'Administrador' : 
 
 function abrirEdicion() {
   const c = props.cuenta!
-  Object.assign(datos, { nombre: c.nombre, usuario: c.usuario, telefono: c.telefono ?? '' })
+  Object.assign(datos, { nombre: c.nombre, usuario: c.usuario, telefono: c.telefono ?? '', email: c.email ?? '' })
   errores.value = null
   modo.value = 'editar'
 }
@@ -51,7 +51,12 @@ async function guardar() {
   errores.value = null
   enviando.value = true
   try {
-    const cambiada = await api.editarUsuario(props.cuenta!.id, { nombre: datos.nombre, usuario: datos.usuario, telefono: datos.telefono.trim() || null })
+    const cambiada = await api.editarUsuario(props.cuenta!.id, {
+      nombre: datos.nombre,
+      usuario: datos.usuario,
+      telefono: datos.telefono.trim() || null,
+      email: datos.email.trim() || null,
+    })
     emit('cambiada', cambiada)
     modo.value = 'ver'
     dialogo.avisar('Datos guardados')
@@ -120,6 +125,8 @@ function enviar() {
           <dt>Teléfono</dt>
           <dd>{{ cuenta.telefono }}</dd>
         </template>
+        <dt>Correo</dt>
+        <dd :class="{ apagada: !cuenta.email }">{{ cuenta.email ?? 'Sin correo' }}</dd>
         <template v-if="cuenta.negocio">
           <dt>Negocio</dt>
           <dd>{{ cuenta.negocio.nombre }}</dd>
@@ -149,10 +156,10 @@ function enviar() {
     </template>
 
     <template v-else-if="cuenta && modo === 'editar'">
-      <label v-for="[clave, etiqueta] in [['nombre', 'Nombre'], ['usuario', 'Usuario para entrar'], ['telefono', 'Teléfono (opcional)']] as const" :key="clave" class="campo">
+      <label v-for="[clave, etiqueta] in [['nombre', 'Nombre'], ['usuario', 'Usuario para entrar'], ['telefono', 'Teléfono (opcional)'], ['email', 'Correo (para recuperar la contraseña)']] as const" :key="clave" class="campo">
         {{ etiqueta }}
         <span class="control">
-          <input v-model="datos[clave]" autocomplete="off" autocapitalize="off" :inputmode="clave === 'telefono' ? 'numeric' : undefined" />
+          <input v-model="datos[clave]" autocomplete="off" autocapitalize="off" :inputmode="clave === 'telefono' ? 'numeric' : clave === 'email' ? 'email' : undefined" />
         </span>
         <span v-if="errores?.de(clave)" class="error">{{ errores.de(clave) }}</span>
       </label>

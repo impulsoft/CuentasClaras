@@ -245,6 +245,7 @@ export interface CuentaUsuario {
   nombre: string
   usuario: string
   telefono: string | null
+  email: string | null // para recuperar la contraseña por correo
   rol: 'admin' | 'dueno'
   activo: boolean
   debe_cambiar_contrasena: boolean
@@ -311,10 +312,10 @@ export function useAdminApi() {
     retirar: (id: string, confirmacion: string) => enviar<DetalleNegocio>(`/negocios/${id}/retirar`, { confirmacion }),
     // Usuarios: administradores y cuentas de los negocios
     usuarios: () => get<UsuariosAdmin>('/usuarios'),
-    crearAdmin: (datos: { nombre: string; usuario: string }) => enviar<{ contrasena_temporal: string; usuario: CuentaUsuario }>('/administradores', datos),
-    crearCuenta: (negocioId: string, datos: { nombre: string; usuario: string; telefono: string | null }) =>
+    crearAdmin: (datos: { nombre: string; usuario: string; email: string | null }) => enviar<{ contrasena_temporal: string; usuario: CuentaUsuario }>('/administradores', datos),
+    crearCuenta: (negocioId: string, datos: { nombre: string; usuario: string; telefono: string | null; email: string | null }) =>
       enviar<{ contrasena_temporal: string; usuario: CuentaUsuario }>(`/negocios/${negocioId}/cuentas`, datos),
-    editarUsuario: (id: number, datos: { nombre: string; usuario: string; telefono: string | null }) => enviar<CuentaUsuario>(`/usuarios/${id}`, datos, 'PUT'),
+    editarUsuario: (id: number, datos: { nombre: string; usuario: string; telefono: string | null; email: string | null }) => enviar<CuentaUsuario>(`/usuarios/${id}`, datos, 'PUT'),
     temporalDe: (id: number) => enviar<{ contrasena_temporal: string }>(`/usuarios/${id}/contrasena`),
     accionUsuario: (id: number, accion: 'desactivar' | 'activar') => enviar<CuentaUsuario>(`/usuarios/${id}/${accion}`),
     crearCodigo: () => enviar<{ codigo: string; creado_en: string }>('/codigo-recuperacion'),

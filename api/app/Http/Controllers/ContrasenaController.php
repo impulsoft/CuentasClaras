@@ -3,11 +3,16 @@
 namespace App\Http\Controllers;
 
 use App\Http\Resources\UsuarioResource;
+use App\Mail\RecuperarContrasena;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use Throwable;
 
 class ContrasenaController extends Controller
 {
@@ -118,5 +123,70 @@ class ContrasenaController extends Controller
         $usuario->tokens()->delete();
 
         return ['mensaje' => 'Listo: ya puede entrar con su contraseña nueva. Ese código ya no sirve: cree otro en Cuenta.'];
+    }
+
+    /*
+     * "¿Olvidó su contraseña?": si el usuario tiene un correo registrado, se le envía un enlace para
+     * poner una contraseña nueva (vence en 30 minutos y sirve una vez). Sirve para el admin y para
+     * los dueños. La respuesta es la misma exista o no el usuario, para no dar pistas.
+     */
+    public function enviarEnlace(Request $request)
+    {
+        $datos = $request->validate(['usuario' => ['required', 'string', 'max:50']], ['usuario.required' => 'Escriba su usuario.']);
+        $respuesta = ['mensaje' => 'Si su usuario tiene un correo registrado, le enviamos un enlace para poner una contraseña nueva. Revise también la carpeta de spam.'];
+
+        $usuario = User::where('usuario', trim($datos['usuario']))->first();
+        // Un enlace por minuto como máximo, para que nadie le llene el correo
+        if (! $usuario || ! $usuario->activo || ! $usuario->email
+            || ($usuario->recuperar_vence_en && $usuario->recuperar_vence_en->copy()->subMinutes(29)->isFuture())) {
+            return $respuesta;
+        }
+
+        $token = Str::random(48);
+        $usuario->forceFill(['recuperar_token' => $token, 'recuperar_vence_en' => now()->addMinutes(30)])->save();
+        $enlace = config('cierre.web_url').'/#/restablecer?usuario='.rawurlencode($usuario->usuario).'&token='.$token;
+
+        try {
+            Mail::to($usuario->email)->send(new RecuperarContrasena($usuario, $enlace));
+        } catch (Throwable $e) {
+            Log::error('No se pudo enviar el correo para recuperar la contraseña', ['usuario' => $usuario->id, 'error' => $e->getMessage()]);
+
+            return response()->json(['message' => 'No se pudo enviar el correo en este momento. Intente más tarde o pídale ayuda al administrador.'], 503);
+        }
+
+        return $respuesta;
+    }
+
+    // Con el enlace del correo: la contraseña nueva. Cierra las sesiones abiertas.
+    public function restablecerConEnlace(Request $request)
+    {
+        $datos = $request->validate([
+            'usuario' => ['required', 'string', 'max:50'],
+            'token' => ['required', 'string', 'max:100'],
+            'nueva' => ['required', 'string', 'min:8', 'max:100'],
+        ], [
+            'nueva.required' => 'Escriba la contraseña nueva.',
+            'nueva.min' => 'La contraseña nueva debe tener al menos 8 caracteres.',
+            'max' => 'Este dato es demasiado largo.',
+        ]);
+
+        $usuario = User::where('usuario', $datos['usuario'])->first();
+        $valido = $usuario && $usuario->activo && $usuario->recuperar_token
+            && $usuario->recuperar_vence_en?->isFuture()
+            && Hash::check($datos['token'], $usuario->recuperar_token);
+        if (! $valido) {
+            throw ValidationException::withMessages(['token' => 'Este enlace ya no sirve o venció. Pida uno nuevo en la pantalla de entrar.']);
+        }
+
+        $usuario->forceFill([
+            'password' => $datos['nueva'],
+            'debe_cambiar_contrasena' => false,
+            'sesiones_validas_desde' => now(),
+            'recuperar_token' => null,
+            'recuperar_vence_en' => null,
+        ])->save();
+        $usuario->tokens()->delete();
+
+        return ['mensaje' => 'Listo: ya puede entrar con su contraseña nueva.'];
     }
 }

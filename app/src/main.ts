@@ -1,10 +1,11 @@
 import { createApp } from 'vue'
 import { createPinia } from 'pinia'
 import { Capacitor } from '@capacitor/core'
-import '@fontsource-variable/inter' // va dentro de la app: funciona sin internet y en Android 7
+import '@fontsource-variable/outfit' // va dentro de la app: funciona sin internet y en Android 7
 import './style.css'
 import App from './App.vue'
 import router from './router'
+import { prepararInstalar } from './instalar'
 
 // RNF-03: si el navegador no entiende "gap" en flexbox (WebViews viejos de Android 7), se activan
 // los márgenes de respaldo que agrega scripts/respaldo-gap.mjs
@@ -52,6 +53,7 @@ if (Capacitor.isNativePlatform()) {
   )
 } else {
   import('virtual:pwa-register').then(({ registerSW }) => registerSW({ immediate: true }))
+  prepararInstalar() // botón "Instalar la app" (pantalla de entrar y Mi cuenta)
 }
 
 createApp(App).use(createPinia()).use(router).mount('#app')

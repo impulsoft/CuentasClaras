@@ -22,6 +22,9 @@ Route::get('/estado', function () {
 Route::post('/sesion', [SesionController::class, 'iniciar'])->middleware('throttle:10,1');
 // El admin que olvidó la contraseña entra con su código de recuperación
 Route::post('/recuperar', [ContrasenaController::class, 'recuperar'])->middleware('throttle:5,1');
+// "¿Olvidó su contraseña?": enlace por correo (admin y dueños con correo registrado)
+Route::post('/recuperar/enlace', [ContrasenaController::class, 'enviarEnlace'])->middleware('throttle:5,1');
+Route::post('/recuperar/correo', [ContrasenaController::class, 'restablecerConEnlace'])->middleware('throttle:10,1');
 
 Route::middleware(['auth:sanctum', 'cuenta.activa', 'sesion.vigente'])->group(function () {
     Route::get('/yo', [SesionController::class, 'yo']);

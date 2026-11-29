@@ -2,7 +2,17 @@
 import { computed, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { Capacitor } from '@capacitor/core'
-import { IconBell, IconBuildingStore, IconCamera, IconKey, IconLifebuoy, IconLogout, IconShieldCheck, IconUserCircle } from '@tabler/icons-vue'
+import {
+  IconBell,
+  IconBuildingStore,
+  IconCamera,
+  IconDeviceMobileDown,
+  IconKey,
+  IconLifebuoy,
+  IconLogout,
+  IconShieldCheck,
+  IconUserCircle,
+} from '@tabler/icons-vue'
 import HojaInferior from './HojaInferior.vue'
 import { useSesionStore } from '../stores/sesion'
 import { useDialogoStore } from '../stores/dialogo'
@@ -11,6 +21,7 @@ import { useComprobantesStore } from '../stores/comprobantes'
 import { guardarAjuste, leerAjuste, programarRecordatorios } from '../recordatorio'
 import { useAdminApi } from '../admin'
 import { fechaCorta } from '../calculos'
+import { enCelular, instalar, sePuedeInstalar } from '../instalar'
 
 // Barra verde de arriba: el negocio y el botón "Cuenta" (cambiar contraseña, RF-47, y salir, RF-02)
 const props = defineProps<{ titulo: string; admin?: boolean }>()
@@ -84,6 +95,12 @@ function cambiarContrasena() {
   router.push({ name: 'contrasena' })
 }
 
+// Instalar la app (PWA): se cierra "Mi cuenta" para que se vea la ventana del navegador o los pasos del iPhone
+async function instalarApp() {
+  abierta.value = false
+  if ((await instalar()) === 'instalada') dialogo.avisar('Listo: la app quedó instalada')
+}
+
 function salir() {
   abierta.value = false
   emit('salir')
@@ -142,6 +159,9 @@ defineExpose({ crearCodigo })
       <p v-if="recordatorio.activo" class="suave pequeno">Si ya hizo el cierre ese día, no le llega el aviso.</p>
     </section>
     <button type="button" class="boton secundario" @click="cambiarContrasena"><IconKey :size="22" aria-hidden="true" /> Cambiar contraseña</button>
+    <button v-if="sePuedeInstalar" type="button" class="boton secundario" @click="instalarApp">
+      <IconDeviceMobileDown :size="22" aria-hidden="true" /> Instalar la app en este {{ enCelular ? 'celular' : 'computador' }}
+    </button>
     <section v-if="admin" class="recuadro codigo">
       <strong><IconLifebuoy :size="20" aria-hidden="true" class="campana" /> Código de recuperación</strong>
       <p class="suave pequeno">
