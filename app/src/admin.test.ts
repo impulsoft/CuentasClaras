@@ -89,7 +89,7 @@ describe('negocios que necesitan ayuda', () => {
   it('el WhatsApp va al dueño con un mensaje amable', () => {
     const enlace = decodeURIComponent(enlaceAyuda(negocio('a', '2026-11-17'), HOY)!)
     expect(enlace).toContain('wa.me/573109876543')
-    expect(enlace).toContain('Hola José, le escribimos de Cierre de Caja. Vimos que no ha registrado el cierre desde hace 6 días.')
+    expect(enlace).toContain('Hola José, le escribimos de Cuentas Claras. Vimos que no ha registrado el cierre desde hace 6 días.')
   })
   const conVencimiento = (id: string, dias: number, vence: string, cambios: Partial<NegocioAdmin> = {}) =>
     negocio(id, HOY, { suscripcion: { inicio_el: '2026-10-01', vence_el: vence, estado: dias < 0 ? 'vencida' : dias <= 5 ? 'por_vencer' : 'activa', dias }, ...cambios })
@@ -107,7 +107,7 @@ describe('negocios que necesitan ayuda', () => {
 
   it('el recordatorio de pago dice la fecha y el valor', () => {
     const texto = (n: NegocioAdmin) => decodeURIComponent(enlaceCobro(n)!)
-    expect(texto(conVencimiento('a', 4, '2026-11-27'))).toContain('Hola José, le escribimos de Cierre de Caja. Le recordamos que su mensualidad vence el 27 de noviembre. El valor es $30.000. Cuando haga el pago nos avisa por aquí. ¡Gracias!')
+    expect(texto(conVencimiento('a', 4, '2026-11-27'))).toContain('Hola José, le escribimos de Cuentas Claras. Le recordamos que su mensualidad vence el 27 de noviembre. El valor es $30.000. Cuando haga el pago nos avisa por aquí. ¡Gracias!')
     expect(texto(conVencimiento('b', 1, '2026-11-24'))).toContain('su mensualidad vence mañana.')
     expect(texto(conVencimiento('c', 0, '2026-11-23'))).toContain('su mensualidad vence hoy.')
     expect(texto(conVencimiento('d', -2, '2026-11-21'))).toContain('su mensualidad venció el 21 de noviembre. El valor es $30.000. Cuando haga el pago nos avisa por aquí para dejar el servicio al día.')

@@ -335,7 +335,7 @@ const nombresMejor = { dia: ['Día de mayor venta', 'Día de menor venta'], mes:
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 4px;
   padding: 4px;
-  background: #e9edeb;
+  background: var(--superficie-suave);
   border-radius: 14px;
 }
 
@@ -355,7 +355,7 @@ const nombresMejor = { dia: ['Día de mayor venta', 'Día de menor venta'], mes:
 .vistas button.activa {
   color: var(--texto);
   background: var(--superficie);
-  box-shadow: 0 1px 3px rgb(16 24 20 / 0.1);
+  box-shadow: var(--sombra-2);
 }
 
 /* ---------- Portada (mismo estilo que las demás pantallas) ---------- */
@@ -366,12 +366,12 @@ const nombresMejor = { dia: ['Día de mayor venta', 'Día de menor venta'], mes:
   padding: 14px 12px;
   color: #ffffff;
   border-radius: var(--radio-tarjeta);
-  background-color: var(--verde-700);
+  background-color: var(--portada);
   background-image:
-    radial-gradient(circle at 100% 0%, rgb(46 186 140 / 0.5), transparent 55%),
+    radial-gradient(circle at 100% 0%, var(--portada-brillo), transparent 55%),
     radial-gradient(rgb(255 255 255 / 0.08) 1px, transparent 1.6px);
   background-size: auto, 20px 20px;
-  box-shadow: 0 10px 24px rgb(15 110 86 / 0.25);
+  box-shadow: 0 10px 24px var(--portada-sombra);
 }
 
 .periodo {
@@ -464,13 +464,13 @@ const nombresMejor = { dia: ['Día de mayor venta', 'Día de menor venta'], mes:
 }
 
 .extremos li {
-  --tono: var(--verde-700);
-  --tono-fondo: var(--verde-50);
+  --tono: var(--primario-700);
+  --tono-fondo: var(--primario-50);
   display: grid;
   align-content: start;
   min-width: 0;
   padding: 12px;
-  background: var(--fondo);
+  background: var(--superficie-suave);
   border-radius: 14px;
 }
 
@@ -564,7 +564,7 @@ const nombresMejor = { dia: ['Día de mayor venta', 'Día de menor venta'], mes:
 }
 
 .sube {
-  color: var(--verde-700);
+  color: var(--primario-700);
 }
 
 .baja {
@@ -596,7 +596,7 @@ const nombresMejor = { dia: ['Día de mayor venta', 'Día de menor venta'], mes:
   height: 8px;
   flex: none;
   border-radius: 50%;
-  background: var(--verde-600);
+  background: var(--primario-600);
 }
 
 .filas li.apagado .fila-punto {

@@ -83,6 +83,6 @@ async function guardar() {
 
 .nuevo strong {
   font-size: 1.2rem;
-  color: var(--verde-800);
+  color: var(--primario-800);
 }
 </style>

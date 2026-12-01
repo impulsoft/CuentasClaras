@@ -36,8 +36,14 @@ export const useDialogoStore = defineStore('dialogo', () => {
     return respuesta === true
   }
 
-  async function pedirTexto(titulo: string, etiqueta: string, inicial = '', aceptar = 'Aceptar'): Promise<string | null> {
-    const respuesta = await abrir({ titulo, aceptar, cancelar: 'Cancelar', pedirTexto: { etiqueta, inicial } })
+  async function pedirTexto(
+    titulo: string,
+    etiqueta: string,
+    inicial = '',
+    aceptar = 'Aceptar',
+    opciones: { mensaje?: string; peligro?: boolean } = {},
+  ): Promise<string | null> {
+    const respuesta = await abrir({ titulo, aceptar, cancelar: 'Cancelar', pedirTexto: { etiqueta, inicial }, ...opciones })
     return typeof respuesta === 'string' && respuesta.trim() ? respuesta.trim() : null
   }
 

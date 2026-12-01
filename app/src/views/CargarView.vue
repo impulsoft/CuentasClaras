@@ -317,7 +317,7 @@ label.boton {
   justify-content: center;
   gap: 10px;
   font-weight: 700;
-  color: var(--verde-700);
+  color: var(--primario-700);
 }
 
 .girando {
@@ -345,7 +345,7 @@ label.boton {
 .fila {
   gap: 10px;
   padding: 14px 16px;
-  border-left: 5px solid var(--verde-600);
+  border-left: 5px solid var(--primario-600);
 }
 
 .fila.mal {
@@ -384,7 +384,7 @@ label.boton {
   width: 22px;
   height: 22px;
   margin: 0;
-  accent-color: var(--verde-600);
+  accent-color: var(--primario-600);
 }
 
 .errores {
@@ -416,7 +416,7 @@ label.boton {
   min-height: 48px;
   font: inherit;
   font-weight: 700;
-  color: var(--verde-800);
+  color: var(--primario-800);
   background: var(--superficie);
   border: 1.5px solid var(--borde-campo);
   border-radius: var(--radio-control);
@@ -424,9 +424,9 @@ label.boton {
 }
 
 .eleccion button.activa {
-  color: #ffffff;
-  background: var(--verde-700);
-  border-color: var(--verde-700);
+  color: var(--boton-texto);
+  background: var(--boton-fondo);
+  border-color: var(--boton-fondo);
 }
 
 .todos {

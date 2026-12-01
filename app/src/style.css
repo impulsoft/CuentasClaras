@@ -1,46 +1,87 @@
 /*
- * Sistema de diseño de Cierre de Caja: limpio y profesional. Fondo neutro, tarjetas blancas con
- * borde fino, letra Outfit y el verde solo para acciones y estados buenos.
- * Pensado para personas sin experiencia: letras grandes, botones grandes y mensajes amables (RNF-05).
+ * Sistema de diseño de Cuentas Claras: limpio y profesional. Fondo blanco, tarjetas con borde
+ * fino, letra Outfit, el petróleo para acciones y encabezados y el dorado para el dinero y los
+ * detalles. Pensado para personas sin experiencia: letras grandes, botones grandes y mensajes
+ * amables (RNF-05).
+ *
+ * Paleta (petróleo, dorado, verde "pagado" y rojo "debe"). Cada color tiene su versión oscura en
+ * :root[data-tema='oscuro'] (más abajo); src/tema.ts decide cuál se usa. Por eso las pantallas
+ * usan estas variables y no colores escritos a mano.
  */
 :root {
-  /* Verde esmeralda (color principal) */
-  --verde-900: #04342c;
-  --verde-800: #085041;
-  --verde-700: #0f6e56;
-  --verde-600: #1d9e75;
-  --verde-200: #9fe1cb;
-  --verde-50: #e1f5ee;
+  /* Petróleo (color principal): líneas, bordes, acciones */
+  --primario-900: #173336;
+  --primario-800: #24494d; /* hover y texto secundario */
+  --primario-700: #32676d; /* principal */
+  --primario-600: #3e7e85;
+  --primario-200: #a9c9cc;
+  --primario-50: #e6eff0; /* fondo suave y selección */
+
+  /* Dorado: dinero y destacados (fondos, íconos, detalles). Como letra sobre blanco se lee mal:
+     para letra se usa --dorado-oscuro */
+  --dorado: #c5a35d;
+  --dorado-claro: #f5eedf;
+  --dorado-oscuro: #7a6230;
+
+  /* Botón principal (y todo lo que va lleno del color principal) */
+  --boton-fondo: #32676d;
+  --boton-fondo-hover: #24494d;
+  --boton-texto: #ffffff;
+
+  /* Portada: la tarjeta de color de arriba de cada pantalla, con letra blanca en los dos modos */
+  --portada: #32676d;
+  --portada-brillo: rgb(120 178 186 / 0.45);
+  --portada-sombra: rgb(36 73 77 / 0.25);
+  --portada-tinta: #24494d; /* letra de los botones blancos que van sobre la portada */
+  --sobre-blanco: #000000; /* letra de las tarjetas que siempre son blancas (dibujos de la entrada) */
+  --error-tinta: #b3261e; /* rojo sobre blanco, también en modo oscuro */
 
   /* Superficies y texto */
-  --fondo: #f4f6f5;
+  --fondo: #ffffff;
   --superficie: #ffffff;
-  --superficie-suave: #f2f4f3;
-  --texto: #17211d;
-  --texto-suave: #5a6560;
-  --texto-tenue: #8a938f;
-  --linea: #e6eae8;
-  --borde-campo: #d3d9d6;
+  --superficie-suave: #f1f6f6;
+  --texto: #000000;
+  --texto-suave: #4a5759;
+  --texto-tenue: #7a8789;
+  --linea: #e2eaeb;
+  --borde-campo: #cbd7d8;
+  --velo: rgb(10 26 28 / 0.45); /* detrás de las ventanas */
+  --anillo-foco: rgb(50 103 109 / 0.2);
 
-  /* Estados del calendario (los del prototipo, sección 8) */
-  --cerrado: #eaf3de;
-  --cerrado-borde: #97c459;
-  --cerrado-texto: #27500a;
+  /* Estados del calendario: cerrado en verde "pagado" */
+  --cerrado: #e5f2ea;
+  --cerrado-borde: #2e7d4f;
+  --cerrado-texto: #1f5a38;
   --sin-cierre: #faeeda;
   --sin-cierre-borde: #ba7517;
   --sin-cierre-texto: #633806;
   --no-abrio: #eeeeec;
   --no-abrio-borde: #c9ccc9;
 
-  /* Mensajes */
+  /* Mensajes y estados: verde "pagado", rojo "debe", ámbar para avisos */
   --aviso-fondo: #faeeda;
+  --aviso-borde: #f3dfbd;
   --aviso-texto: #633806;
-  --error: #a32d2d;
+  --aviso-fuerte: #8a5a0b;
+  --aviso-punto: #ef9f27;
+  --error: #b3261e;
   --error-fondo: #fcebeb;
-  --exito: #0f6e56;
+  --peligro-fondo: #b3261e; /* botones y globitos llenos de rojo */
+  --peligro-texto: #ffffff;
+  --exito: #2e7d4f;
+  --exito-fondo: #e5f2ea;
   --info-fondo: #e6f1fb;
   --info-texto: #0c447c;
-  --enlace: #0f6e56;
+  --enlace: #32676d;
+
+  /* Medios de pago en las gráficas y barras: efectivo dorado (dinero), Nequi morado, otros petróleo */
+  --medio-efectivo: #c5a35d;
+  --medio-nequi: #7f77dd;
+  --medio-nequi-fondo: #eeedfe;
+  --medio-nequi-texto: #5b52c7;
+  --medio-otros: #32676d;
+  --medio-sin-detalle: #b4b2a9;
+  --abono: #378add;
 
   /* Forma */
   --radio-tarjeta: 16px;
@@ -51,6 +92,7 @@
   --sombra-2: 0 1px 2px rgb(16 24 20 / 0.04), 0 4px 12px rgb(16 24 20 / 0.04);
   --sombra-3: 0 16px 48px rgb(16 24 20 / 0.16), 0 2px 6px rgb(16 24 20 / 0.06);
 
+  color-scheme: light;
   /* Outfit va dentro de la app (main.ts): funciona sin internet y en Android 7 */
   font-family: 'Outfit Variable', 'Outfit', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   font-size: 17px; /* textos claros y grandes (RNF-05) */
@@ -60,6 +102,77 @@
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   -webkit-tap-highlight-color: transparent;
+}
+
+/*
+ * Modo oscuro (src/tema.ts pone data-tema="oscuro": por escogerlo en Mi cuenta o porque el
+ * celular o el computador están en oscuro). Fondos casi negros con un toque petróleo; el
+ * petróleo se aclara para que se lea sobre lo oscuro; los botones llevan letra oscura.
+ */
+:root[data-tema='oscuro'] {
+  --primario-900: #d3e6e8;
+  --primario-800: #b4d4d7;
+  --primario-700: #82b6bc;
+  --primario-600: #6aa3aa;
+  --primario-200: #2f5559;
+  --primario-50: #1a3033;
+
+  --dorado: #c5a35d;
+  --dorado-claro: #2f2817;
+  --dorado-oscuro: #e0c68e;
+
+  --boton-fondo: #82b6bc;
+  --boton-fondo-hover: #9ac6cb;
+  --boton-texto: #0b1618;
+
+  --portada: #24494d;
+  --portada-brillo: rgb(94 156 163 / 0.35);
+  --portada-sombra: rgb(0 0 0 / 0.4);
+
+  --fondo: #0d1415;
+  --superficie: #152022;
+  --superficie-suave: #1c292b;
+  --texto: #eaf0f0;
+  --texto-suave: #a9b6b8;
+  --texto-tenue: #7d8c8e;
+  --linea: #263437;
+  --borde-campo: #3a4b4e;
+  --velo: rgb(0 0 0 / 0.6);
+  --anillo-foco: rgb(130 182 188 / 0.25);
+
+  --cerrado: #16301f;
+  --cerrado-borde: #4fa372;
+  --cerrado-texto: #9fd5b4;
+  --sin-cierre: #33270f;
+  --sin-cierre-borde: #d19a3a;
+  --sin-cierre-texto: #f1c987;
+  --no-abrio: #23292a;
+  --no-abrio-borde: #4a5456;
+
+  --aviso-fondo: #33270f;
+  --aviso-borde: #4d3b16;
+  --aviso-texto: #f1c987;
+  --aviso-fuerte: #e8b75c;
+  --error: #f2877e;
+  --error-fondo: #3a1715;
+  --peligro-fondo: #f2877e;
+  --peligro-texto: #2a0b09;
+  --exito: #6cc28f;
+  --exito-fondo: #16301f;
+  --info-fondo: #15283a;
+  --info-texto: #9cc4f0;
+  --enlace: #82b6bc;
+
+  --medio-otros: #82b6bc;
+  --medio-sin-detalle: #5f6768;
+  --medio-nequi-fondo: #25233f;
+  --medio-nequi-texto: #aea8f0;
+
+  --sombra-1: 0 1px 2px rgb(0 0 0 / 0.3);
+  --sombra-2: 0 1px 2px rgb(0 0 0 / 0.3), 0 4px 12px rgb(0 0 0 / 0.25);
+  --sombra-3: 0 16px 48px rgb(0 0 0 / 0.5), 0 2px 6px rgb(0 0 0 / 0.3);
+
+  color-scheme: dark;
 }
 
 * {
@@ -230,7 +343,7 @@ p {
 .campo select {
   appearance: none;
   padding-right: 44px;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='22' viewBox='0 0 24 24' fill='none' stroke='%235d6964' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='22' viewBox='0 0 24 24' fill='none' stroke='%237a8789' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: right 14px center;
 }
@@ -245,8 +358,8 @@ p {
 .campo select:focus,
 .campo input:focus {
   outline: none;
-  border-color: var(--verde-600);
-  box-shadow: 0 0 0 3px rgb(29 158 117 / 0.16);
+  border-color: var(--primario-600);
+  box-shadow: 0 0 0 3px var(--anillo-foco);
 }
 
 .campo input:disabled {
@@ -271,7 +384,7 @@ p {
   height: 26px;
   flex: none;
   margin: 0;
-  accent-color: var(--verde-600);
+  accent-color: var(--primario-600);
 }
 
 /* ---------- Botones ---------- */
@@ -287,8 +400,8 @@ p {
   font-size: 1.05rem;
   font-weight: 600;
   letter-spacing: -0.005em;
-  color: #ffffff;
-  background: var(--verde-700);
+  color: var(--boton-texto);
+  background: var(--boton-fondo);
   border: none;
   border-radius: var(--radio-control);
   box-shadow: 0 1px 2px rgb(4 52 44 / 0.18);
@@ -298,7 +411,7 @@ p {
 }
 
 .boton:hover {
-  background: var(--verde-800);
+  background: var(--primario-800);
 }
 
 .boton:active:not(:disabled) {
@@ -312,7 +425,7 @@ p {
 }
 
 .boton.secundario svg {
-  color: var(--verde-700);
+  color: var(--primario-700);
 }
 
 .boton.secundario:hover {
@@ -359,7 +472,7 @@ p {
 }
 
 .boton-texto:hover {
-  background: var(--verde-50);
+  background: var(--primario-50);
 }
 
 /* ---------- Etiquetas y mensajes ---------- */
@@ -439,8 +552,8 @@ p {
 }
 
 .mensaje.exito {
-  background: var(--verde-50);
-  color: var(--verde-800);
+  background: var(--primario-50);
+  color: var(--primario-800);
 }
 
 .error {
@@ -472,8 +585,8 @@ p {
   letter-spacing: 0.06em;
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
-  color: var(--verde-900);
-  background: var(--verde-50);
+  color: var(--primario-900);
+  background: var(--primario-50);
   border-radius: var(--radio-control);
   user-select: all;
 }
@@ -487,5 +600,5 @@ p {
 }
 
 .campo input:-webkit-autofill:focus {
-  -webkit-box-shadow: 0 0 0 1000px var(--superficie) inset, 0 0 0 3px rgb(29 158 117 / 0.16);
+  -webkit-box-shadow: 0 0 0 1000px var(--superficie) inset, 0 0 0 3px var(--anillo-foco);
 }

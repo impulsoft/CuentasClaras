@@ -77,7 +77,7 @@ h3 {
   gap: 14px;
   min-height: 64px;
   padding: 12px 16px;
-  color: var(--verde-700);
+  color: var(--primario-700);
   text-decoration: none;
   border: 1.5px solid var(--borde-campo);
   border-radius: 14px;
@@ -86,8 +86,8 @@ h3 {
 }
 
 .opcion:hover {
-  border-color: var(--verde-600);
-  background: var(--verde-50);
+  border-color: var(--primario-600);
+  background: var(--primario-50);
 }
 
 .opcion:active {

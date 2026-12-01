@@ -35,11 +35,11 @@ class ProxyProduccionTest extends TestCase
         unset($_ENV['PROXIES_CONFIABLES'], $_SERVER['PROXIES_CONFIABLES']);
     }
 
-    private function entrarDesde(string $reenviadoPor)
+    private function entrarDesde(string $reenviadoPor, string $usuario = 'nadie')
     {
         return $this->withServerVariables(['REMOTE_ADDR' => self::PROXY])
             ->withHeaders(['X-Forwarded-For' => $reenviadoPor, 'X-Forwarded-Proto' => 'https'])
-            ->postJson('/api/sesion', ['usuario' => 'nadie', 'contrasena' => 'equivocada']);
+            ->postJson('/api/sesion', ['usuario' => $usuario, 'contrasena' => 'equivocada']);
     }
 
     public function test_cada_cliente_detras_del_proxy_tiene_su_propio_limite(): void
@@ -49,8 +49,8 @@ class ProxyProduccionTest extends TestCase
         }
         $this->entrarDesde('181.50.1.1')->assertStatus(429);
 
-        // Otra tienda que entra por el mismo proxy no queda bloqueada
-        $this->entrarDesde('190.24.2.2')->assertStatus(422);
+        // Otra tienda que entra por el mismo proxy (con su propio usuario) no queda bloqueada
+        $this->entrarDesde('190.24.2.2', 'otra.tienda')->assertStatus(422);
     }
 
     public function test_no_se_esquiva_el_limite_inventando_la_ip(): void

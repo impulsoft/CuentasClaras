@@ -178,15 +178,15 @@ function descripcion(fecha: string): string {
 }
 
 .mejor {
-  color: var(--verde-700);
+  color: var(--primario-700);
 }
 
 .peor {
-  color: #b42318;
+  color: var(--error);
 }
 
 .cerrado::after {
-  background: var(--verde-600);
+  background: var(--primario-600);
 }
 
 .cerrado .monto {
@@ -216,7 +216,7 @@ function descripcion(fecha: string): string {
 }
 
 .futuro {
-  color: #c4cac7;
+  color: var(--texto-tenue);
   background: transparent;
   border-color: transparent;
   cursor: default;
@@ -224,12 +224,12 @@ function descripcion(fecha: string): string {
 
 /* Hoy: borde verde; día escogido: aro oscuro */
 .hoy:not(.seleccionado) {
-  border-color: var(--verde-600);
-  box-shadow: 0 0 0 1px var(--verde-600);
+  border-color: var(--primario-600);
+  box-shadow: 0 0 0 1px var(--primario-600);
 }
 
 .hoy .monto {
-  color: var(--verde-700);
+  color: var(--primario-700);
 }
 
 .seleccionado {
@@ -261,7 +261,7 @@ function descripcion(fecha: string): string {
 }
 
 .muestra.cerrado {
-  background: var(--verde-600);
+  background: var(--primario-600);
 }
 
 .muestra.sin_cierre {

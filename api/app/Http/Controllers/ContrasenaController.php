@@ -19,6 +19,47 @@ class ContrasenaController extends Controller
     // Intentos fallidos de recuperar con el código, por usuario, antes de bloquearlo una hora
     public const INTENTOS_RECUPERAR = 10;
 
+    // Intentos fallidos de comprobar la contraseña en la pantalla del PIN antes de cerrar esa sesión
+    public const INTENTOS_VERIFICAR = 5;
+
+    /*
+     * Pantalla del PIN (app del dueño): si olvidó el PIN o se equivocó 5 veces, confirma con la
+     * contraseña de la cuenta y crea un PIN nuevo; los datos del celular quedan intactos.
+     * Si la contraseña también falla 5 veces, se cierra esa sesión: quien tiene el celular no es
+     * el dueño. Al volver a entrar con usuario y contraseña, lo que no se había subido se sube.
+     */
+    public function verificar(Request $request)
+    {
+        $datos = $request->validate(
+            ['contrasena' => ['required', 'string', 'max:100']],
+            ['contrasena.required' => 'Escriba la contraseña de su cuenta.'],
+        );
+        $usuario = $request->user();
+        $clave = 'verificar:'.$usuario->id;
+
+        if (Hash::check($datos['contrasena'], $usuario->password)) {
+            RateLimiter::clear($clave);
+
+            return response()->noContent();
+        }
+
+        RateLimiter::hit($clave, 3600);
+        if (RateLimiter::attempts($clave) >= self::INTENTOS_VERIFICAR) {
+            RateLimiter::clear($clave);
+            $usuario->currentAccessToken()?->delete();
+
+            return response()->json([
+                'codigo' => 'sesion_cerrada',
+                'mensaje' => 'Se cerró la sesión por seguridad. Entre de nuevo con su usuario y contraseña.',
+            ], 401);
+        }
+
+        $quedan = self::INTENTOS_VERIFICAR - RateLimiter::attempts($clave);
+        throw ValidationException::withMessages([
+            'contrasena' => "La contraseña no es correcta. Le quedan {$quedan} ".($quedan === 1 ? 'intento' : 'intentos').'.',
+        ]);
+    }
+
     /**
      * RF-47: cambiar la contraseña escribiendo la actual y la nueva. Con una contraseña temporal
      * (RF-46) no se pide la actual: la acaba de escribir para entrar.

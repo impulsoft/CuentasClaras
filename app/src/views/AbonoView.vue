@@ -102,8 +102,8 @@ async function guardar() {
   gap: 2px;
   padding: 16px 18px;
   border-radius: var(--radio-control);
-  color: var(--verde-900);
-  background: var(--verde-50);
+  color: var(--primario-900);
+  background: var(--primario-50);
 }
 
 .nuevo-saldo strong {

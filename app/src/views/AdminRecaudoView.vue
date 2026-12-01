@@ -175,12 +175,12 @@ const textoPagos = (n: number) => (n === 0 ? 'Sin pagos' : n === 1 ? '1 pago' : 
   padding: 18px 16px 14px;
   color: #ffffff;
   border-radius: var(--radio-tarjeta);
-  background-color: var(--verde-700);
+  background-color: var(--portada);
   background-image:
-    radial-gradient(circle at 100% 0%, rgb(46 186 140 / 0.5), transparent 55%),
+    radial-gradient(circle at 100% 0%, var(--portada-brillo), transparent 55%),
     radial-gradient(rgb(255 255 255 / 0.08) 1px, transparent 1.6px);
   background-size: auto, 20px 20px;
-  box-shadow: 0 10px 24px rgb(15 110 86 / 0.25);
+  box-shadow: 0 10px 24px var(--portada-sombra);
 }
 
 .portada-nombre,
@@ -272,7 +272,7 @@ const textoPagos = (n: number) => (n === 0 ? 'Sin pagos' : n === 1 ? '1 pago' : 
   font-size: 1.35rem;
   font-weight: 700;
   letter-spacing: -0.02em;
-  color: var(--verde-800);
+  color: var(--primario-800);
   white-space: nowrap;
 }
 
@@ -333,14 +333,14 @@ const textoPagos = (n: number) => (n === 0 ? 'Sin pagos' : n === 1 ? '1 pago' : 
   display: grid;
   justify-items: center;
   line-height: 1.1;
-  color: var(--verde-800);
-  background: var(--verde-50);
+  color: var(--primario-800);
+  background: var(--primario-50);
   border-radius: 12px;
 }
 
 .actual .calendario {
-  color: #ffffff;
-  background: var(--verde-700);
+  color: var(--boton-texto);
+  background: var(--boton-fondo);
 }
 
 .calendario-mes {
@@ -386,7 +386,7 @@ const textoPagos = (n: number) => (n === 0 ? 'Sin pagos' : n === 1 ? '1 pago' : 
   font-weight: 700;
   vertical-align: 1px;
   white-space: nowrap;
-  color: #8a5a0b;
+  color: var(--aviso-fuerte);
   background: var(--aviso-fondo);
   border-radius: var(--radio-pildora);
 }
@@ -407,7 +407,7 @@ const textoPagos = (n: number) => (n === 0 ? 'Sin pagos' : n === 1 ? '1 pago' : 
   display: block;
   height: 100%;
   border-radius: 4px;
-  background: var(--verde-600);
+  background: var(--primario-600);
 }
 
 .mes-pagos {
@@ -435,7 +435,7 @@ const textoPagos = (n: number) => (n === 0 ? 'Sin pagos' : n === 1 ? '1 pago' : 
 }
 
 .excel:hover {
-  border-color: var(--verde-200);
+  border-color: var(--primario-200);
 }
 
 .excel:active {
@@ -451,8 +451,8 @@ const textoPagos = (n: number) => (n === 0 ? 'Sin pagos' : n === 1 ? '1 pago' : 
   margin-top: -23px;
   display: grid;
   place-items: center;
-  color: var(--verde-700);
-  background: var(--verde-50);
+  color: var(--primario-700);
+  background: var(--primario-50);
   border-radius: 13px;
 }
 

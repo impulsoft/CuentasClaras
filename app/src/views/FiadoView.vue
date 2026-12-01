@@ -205,8 +205,8 @@ async function guardar() {
   display: grid;
   place-items: center;
   border-radius: 50%;
-  color: var(--verde-700);
-  background: var(--verde-50);
+  color: var(--primario-700);
+  background: var(--primario-50);
 }
 
 .persona-datos {
@@ -237,7 +237,7 @@ async function guardar() {
   font: inherit;
   font-size: 0.9rem;
   font-weight: 700;
-  color: var(--verde-800);
+  color: var(--primario-800);
   background: var(--superficie);
   border: 1.5px solid var(--borde-campo);
   border-radius: var(--radio-pildora);
@@ -251,9 +251,9 @@ async function guardar() {
 }
 
 .plazo.activo {
-  color: #ffffff;
-  background: var(--verde-700);
-  border-color: var(--verde-700);
+  color: var(--boton-texto);
+  background: var(--boton-fondo);
+  border-color: var(--boton-fondo);
 }
 
 .privacidad {

@@ -18,7 +18,7 @@ class RecuperarContrasena extends Mailable
 
     public function envelope(): Envelope
     {
-        return new Envelope(subject: 'Cambie su contraseña de Cierre de Caja');
+        return new Envelope(subject: 'Cambie su contraseña de Cuentas Claras');
     }
 
     public function content(): Content

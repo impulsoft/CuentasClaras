@@ -5,7 +5,6 @@ import {
   IconAlertTriangle,
   IconCalendarCheck,
   IconCamera,
-  IconCashRegister,
   IconChevronRight,
   IconCircleCheck,
   IconCloudCheck,
@@ -15,6 +14,7 @@ import {
   IconLock,
   IconMail,
   IconSettings,
+  IconShieldLock,
   IconUser,
   IconUsers,
 } from '@tabler/icons-vue'
@@ -127,8 +127,8 @@ async function entrar() {
         <IconSettings :size="22" aria-hidden="true" />
       </button>
       <div class="marca-contenido">
-        <span class="logo" aria-hidden="true"><IconCashRegister :size="34" :stroke-width="1.8" /></span>
-        <h1>Cierre de Caja</h1>
+        <img class="logo" src="/marca/logo.png" alt="" aria-hidden="true" />
+        <h1>Cuentas Claras</h1>
         <p class="lema">Su cuaderno de caja, ahora en el celular.</p>
         <ul class="beneficios">
           <li>
@@ -210,6 +210,10 @@ async function entrar() {
             </span>
           </label>
 
+          <!-- La sesión se cerró sola (venció, se cerró desde otro lado o por tiempo sin uso) -->
+          <p v-if="sesion.aviso && !error && !listo" class="mensaje aviso" role="status">
+            <IconShieldLock :size="20" aria-hidden="true" />{{ sesion.aviso }}
+          </p>
           <p v-if="listo && !error" class="mensaje exito" role="status"><IconCircleCheck :size="20" aria-hidden="true" />{{ listo }}</p>
           <p v-if="error" class="mensaje error" role="alert">
             <IconAlertTriangle :size="20" aria-hidden="true" />
@@ -330,9 +334,9 @@ async function entrar() {
   text-align: center;
   color: #ffffff;
   /* Fondo dibujado (sin fotos: no pesa y funciona sin internet): brillos de luz y un patrón de puntos */
-  background-color: var(--verde-700);
+  background-color: var(--portada);
   background-image:
-    radial-gradient(circle at 15% 0%, rgb(46 186 140 / 0.55), transparent 55%),
+    radial-gradient(circle at 15% 0%, var(--portada-brillo), transparent 55%),
     radial-gradient(circle at 100% 100%, rgb(4 52 44 / 0.7), transparent 55%),
     radial-gradient(rgb(255 255 255 / 0.1) 1px, transparent 1.6px);
   background-size: auto, auto, 22px 22px;
@@ -350,9 +354,9 @@ async function entrar() {
   display: grid;
   place-items: center;
   margin-bottom: 14px;
-  border-radius: 18px;
-  background: rgb(255 255 255 / 0.14);
-  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.22), 0 12px 24px rgb(4 30 24 / 0.25);
+  border-radius: 22%; /* el logo es un cuadro redondeado: se recorta lo negro de las esquinas */
+  object-fit: cover;
+  box-shadow: 0 12px 24px rgb(0 0 0 / 0.35);
   animation: inclinar-logo 7s ease-in-out infinite;
 }
 
@@ -456,11 +460,14 @@ async function entrar() {
 .pieza {
   position: absolute;
   display: grid;
-  color: var(--texto);
+  color: var(--sobre-blanco);
   background: #ffffff;
   border-radius: 16px;
   box-shadow: 0 18px 40px rgb(4 30 24 / 0.35);
   will-change: transform;
+  /* Siempre blancas (también en modo oscuro): su letra no cambia */
+  --texto: #000000;
+  --texto-suave: #4a5759;
 }
 
 .pieza-titulo {
@@ -504,13 +511,13 @@ async function entrar() {
 
 .pieza-barra .efectivo {
   width: 81%;
-  background: #1d9e75;
+  background: var(--medio-efectivo);
 }
 
 .pieza-barra .nequi {
   width: 19%;
   margin-left: 2px;
-  background: #7f77dd;
+  background: var(--medio-nequi);
 }
 
 .pieza-nota {
@@ -529,11 +536,11 @@ async function entrar() {
 }
 
 .punto.efectivo {
-  background: #1d9e75;
+  background: var(--medio-efectivo);
 }
 
 .punto.nequi {
-  background: #7f77dd;
+  background: var(--medio-nequi);
 }
 
 .pieza-nequi {
@@ -585,10 +592,10 @@ async function entrar() {
   place-items: center;
   font-size: 1.6rem;
   font-weight: 700;
-  color: #7a5200;
-  background: #f5c451;
+  color: #3d2f0e;
+  background: #c5a35d;
   border-radius: 50%;
-  box-shadow: inset 0 0 0 5px #e7ac2a, 0 14px 30px rgb(4 30 24 / 0.35);
+  box-shadow: inset 0 0 0 5px #a8873f, 0 14px 30px rgb(4 30 24 / 0.35);
   animation: girar-moneda 5s linear infinite;
 }
 
@@ -700,7 +707,7 @@ async function entrar() {
 }
 
 .instalar:hover {
-  border-color: var(--verde-200);
+  border-color: var(--primario-200);
 }
 
 .instalar:active {
@@ -716,8 +723,8 @@ async function entrar() {
   margin-top: -22px;
   display: grid;
   place-items: center;
-  color: #ffffff;
-  background: var(--verde-700);
+  color: var(--boton-texto);
+  background: var(--boton-fondo);
   border-radius: 13px;
 }
 
@@ -769,11 +776,6 @@ async function entrar() {
     margin: 0 10px 0 0;
     border-radius: 12px;
     animation: none;
-  }
-
-  .logo svg {
-    width: 24px;
-    height: 24px;
   }
 
   .marca h1 {
@@ -841,8 +843,8 @@ async function entrar() {
     display: grid;
     place-items: center;
     border-radius: 11px;
-    color: var(--verde-700);
-    background: var(--verde-50);
+    color: var(--primario-700);
+    background: var(--primario-50);
   }
 
   .pie-movil {
@@ -856,7 +858,7 @@ async function entrar() {
 
   .pie-movil svg {
     margin-right: 6px;
-    color: var(--verde-600);
+    color: var(--primario-600);
   }
 }
 
@@ -1029,7 +1031,7 @@ async function entrar() {
   display: grid;
   place-items: center;
   border-radius: 14px;
-  color: var(--verde-700);
-  background: var(--verde-50);
+  color: var(--primario-700);
+  background: var(--primario-50);
 }
 </style>

@@ -281,7 +281,7 @@ async function confirmar() {
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  background: rgb(4 30 24 / 0.45);
+  background: var(--velo);
 }
 
 @media (min-width: 600px) {
@@ -373,8 +373,8 @@ async function confirmar() {
 
 .leyendo {
   align-items: center;
-  color: var(--verde-800);
-  background: var(--verde-50);
+  color: var(--primario-800);
+  background: var(--primario-50);
 }
 
 .girando {
@@ -429,7 +429,7 @@ async function confirmar() {
   padding: 10px;
   font: inherit;
   font-weight: 700;
-  color: var(--verde-800);
+  color: var(--primario-800);
   background: var(--superficie);
   border: 1.5px solid var(--borde-campo);
   border-radius: var(--radio-control);
@@ -443,9 +443,9 @@ async function confirmar() {
 }
 
 .opcion.activa {
-  color: #ffffff;
-  background: var(--verde-700);
-  border-color: var(--verde-700);
+  color: var(--boton-texto);
+  background: var(--boton-fondo);
+  border-color: var(--boton-fondo);
 }
 
 .reparto {

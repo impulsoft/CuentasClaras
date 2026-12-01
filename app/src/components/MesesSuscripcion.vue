@@ -209,7 +209,7 @@ function cambiarAnio(paso: 1 | -1) {
 
 .mes.pagado::after,
 .muestra.pagado {
-  background: var(--verde-600);
+  background: var(--primario-600);
 }
 
 .mes.pagado .texto {
@@ -218,11 +218,11 @@ function cambiarAnio(paso: 1 | -1) {
 
 .mes.al_dia::after,
 .muestra.al_dia {
-  background: var(--verde-200);
+  background: var(--primario-200);
 }
 
 .mes.al_dia .texto {
-  color: var(--verde-700);
+  color: var(--primario-700);
 }
 
 .mes.sin_pagar::after,
@@ -244,7 +244,7 @@ function cambiarAnio(paso: 1 | -1) {
 }
 
 .mes.futuro {
-  color: #c4cac7;
+  color: var(--texto-tenue);
   background: transparent;
   border-color: transparent;
   cursor: default;
@@ -252,8 +252,8 @@ function cambiarAnio(paso: 1 | -1) {
 
 /* Mes actual: borde verde; mes escogido: aro oscuro (como el calendario del dueño) */
 .actual:not(.seleccionado) {
-  border-color: var(--verde-600);
-  box-shadow: 0 0 0 1px var(--verde-600);
+  border-color: var(--primario-600);
+  box-shadow: 0 0 0 1px var(--primario-600);
 }
 
 .seleccionado {

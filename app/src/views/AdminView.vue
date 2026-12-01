@@ -294,7 +294,7 @@ async function bloquear(negocio: NegocioAdmin) {
   padding: 14px;
   color: var(--aviso-texto);
   background: var(--aviso-fondo);
-  border: 1px solid #f3dfbd;
+  border: 1px solid var(--aviso-borde);
   border-radius: var(--radio-tarjeta);
 }
 
@@ -305,8 +305,8 @@ async function bloquear(negocio: NegocioAdmin) {
   margin-right: 12px;
   display: grid;
   place-items: center;
-  color: #b06d0a;
-  background: #ffffff;
+  color: var(--aviso-fuerte);
+  background: var(--superficie);
   border-radius: 12px;
 }
 
@@ -352,12 +352,12 @@ async function bloquear(negocio: NegocioAdmin) {
   color: #ffffff;
   text-decoration: none;
   border-radius: var(--radio-tarjeta);
-  background-color: var(--verde-700);
+  background-color: var(--portada);
   background-image:
-    radial-gradient(circle at 100% 0%, rgb(46 186 140 / 0.5), transparent 55%),
+    radial-gradient(circle at 100% 0%, var(--portada-brillo), transparent 55%),
     radial-gradient(rgb(255 255 255 / 0.08) 1px, transparent 1.6px);
   background-size: auto, 20px 20px;
-  box-shadow: 0 10px 24px rgb(15 110 86 / 0.25);
+  box-shadow: 0 10px 24px var(--portada-sombra);
 }
 
 .saludo {
@@ -464,8 +464,8 @@ async function bloquear(negocio: NegocioAdmin) {
 }
 
 .cifra {
-  --tono: var(--verde-700);
-  --tono-fondo: var(--verde-50);
+  --tono: var(--primario-700);
+  --tono-fondo: var(--primario-50);
   display: grid;
   justify-items: start;
   padding: 12px;
@@ -480,7 +480,7 @@ async function bloquear(negocio: NegocioAdmin) {
 }
 
 .cifra.aviso {
-  --tono: #b06d0a;
+  --tono: var(--aviso-fuerte);
   --tono-fondo: var(--aviso-fondo);
 }
 
@@ -551,7 +551,7 @@ async function bloquear(negocio: NegocioAdmin) {
 .todo-bien strong {
   display: block;
   font-size: 1rem;
-  color: var(--verde-800);
+  color: var(--primario-800);
 }
 
 .todo-bien-icono {
@@ -561,8 +561,8 @@ async function bloquear(negocio: NegocioAdmin) {
   margin-right: 12px;
   display: grid;
   place-items: center;
-  color: var(--verde-700);
-  background: var(--verde-50);
+  color: var(--primario-700);
+  background: var(--primario-50);
   border-radius: 50%;
 }
 
@@ -574,9 +574,9 @@ async function bloquear(negocio: NegocioAdmin) {
 }
 
 .grupo.aviso {
-  --tono: #8a5a0b;
+  --tono: var(--aviso-fuerte);
   --tono-fondo: var(--aviso-fondo);
-  --punto: #ef9f27;
+  --punto: var(--aviso-punto);
 }
 
 .grupo.neutro {
@@ -697,9 +697,9 @@ async function bloquear(negocio: NegocioAdmin) {
 }
 
 .accion.principal {
-  color: #ffffff;
-  background: var(--verde-700);
-  border-color: var(--verde-700);
+  color: var(--boton-texto);
+  background: var(--boton-fondo);
+  border-color: var(--boton-fondo);
 }
 
 .accion.peligro {

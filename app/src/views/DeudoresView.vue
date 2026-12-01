@@ -192,12 +192,12 @@ const iniciales = (nombre: string) =>
   padding: 18px 16px 16px;
   color: #ffffff;
   border-radius: var(--radio-tarjeta);
-  background-color: var(--verde-700);
+  background-color: var(--portada);
   background-image:
-    radial-gradient(circle at 100% 0%, rgb(46 186 140 / 0.5), transparent 55%),
+    radial-gradient(circle at 100% 0%, var(--portada-brillo), transparent 55%),
     radial-gradient(rgb(255 255 255 / 0.08) 1px, transparent 1.6px);
   background-size: auto, 20px 20px;
-  box-shadow: 0 10px 24px rgb(15 110 86 / 0.25);
+  box-shadow: 0 10px 24px var(--portada-sombra);
 }
 
 .portada-fila {
@@ -283,7 +283,7 @@ const iniciales = (nombre: string) =>
   justify-content: center;
   min-height: 52px;
   font-weight: 700;
-  color: var(--verde-800);
+  color: var(--portada-tinta);
   text-decoration: none;
   background: #ffffff;
   border-radius: var(--radio-control);
@@ -296,7 +296,7 @@ const iniciales = (nombre: string) =>
 }
 
 .nuevo:hover {
-  background: var(--verde-50);
+  background: var(--primario-50);
 }
 
 .nuevo:active {
@@ -353,9 +353,9 @@ const iniciales = (nombre: string) =>
 }
 
 .filtro.activo {
-  color: #ffffff;
-  background: var(--verde-700);
-  border-color: var(--verde-700);
+  color: var(--boton-texto);
+  background: var(--boton-fondo);
+  border-color: var(--boton-fondo);
 }
 
 .filtro-cifra {
@@ -466,7 +466,7 @@ const iniciales = (nombre: string) =>
   display: block;
   height: 100%;
   border-radius: 3px;
-  background: #378add;
+  background: var(--abono);
 }
 
 .derecha {
@@ -515,8 +515,8 @@ const iniciales = (nombre: string) =>
   display: grid;
   place-items: center;
   border-radius: 20px;
-  color: var(--verde-700);
-  background: var(--verde-50);
+  color: var(--primario-700);
+  background: var(--primario-50);
 }
 
 /* Celulares angostos: un poco más compacto */

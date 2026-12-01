@@ -22,6 +22,7 @@ interface Respuesta {
   deudores: Record<string, unknown>[]
   fiados: Record<string, unknown>[]
   abonos: Record<string, unknown>[]
+  eliminados?: { tabla: 'cierres'; id: string }[] // cierres eliminados (aquí o en otro celular)
   conflictos: { tabla: 'cierres'; id_local: string; servidor: Record<string, unknown> }[]
 }
 
@@ -141,7 +142,8 @@ export const useSincronizacionStore = defineStore('sincronizacion', () => {
   })
 
   liveQuery(async () => {
-    const cuentas = await Promise.all(TABLAS.map((t) => db.table(t).where('pendiente').equals(1).count()))
+    // Lo pendiente de cada tabla y los cierres eliminados que faltan por avisar, en una sola lectura
+    const cuentas = await Promise.all([...TABLAS.map((t) => db.table(t).where('pendiente').equals(1).count()), db.eliminaciones.count()])
     return cuentas.reduce((a, b) => a + b, 0)
   }).subscribe({
     next: (n) => (pendientes.value = n),
@@ -175,7 +177,7 @@ export const useSincronizacionStore = defineStore('sincronizacion', () => {
       for (;;) {
         const lote = await tomarLote()
         respuesta = await pedir<Respuesta>('/sincronizar', { metodo: 'POST', token: sesion.token, cuerpo: lote.cuerpo })
-        await aplicar(respuesta, lote.registros)
+        await aplicar(respuesta, lote.registros, lote.eliminaciones)
         envios++
         if (lote.registros.length < TAMANO_LOTE || envios >= MAX_ENVIOS) break
       }
@@ -200,23 +202,38 @@ export const useSincronizacionStore = defineStore('sincronizacion', () => {
    * un fiado o un abono solo viaja cuando su deudor ya viajó, y un abono por Nequi cuando su pago
    * ya viajó (RN-39). Se leen en una sola transacción para tomar una foto fija de lo pendiente.
    */
-  async function tomarLote(): Promise<{ cuerpo: Record<string, unknown>; registros: Registro[] }> {
-    return db.transaction('r', [db.meta, ...ORDEN_ENVIO.map((t) => db.table(t))], async () => {
-      const cuerpo: Record<string, unknown> = { desde: (await db.meta.get('desde'))?.valor ?? null }
+  async function tomarLote(): Promise<{ cuerpo: Record<string, unknown>; registros: Registro[]; eliminaciones: string[] }> {
+    return db.transaction('r', [db.meta, db.eliminaciones, ...ORDEN_ENVIO.map((t) => db.table(t))], async () => {
+      // Lo eliminado va primero: así, si el día se volvió a cerrar, el servidor ya lo tiene libre
+      const eliminaciones = await db.eliminaciones.limit(TAMANO_LOTE).toArray()
+      const cuerpo: Record<string, unknown> = {
+        desde: (await db.meta.get('desde'))?.valor ?? null,
+        eliminaciones: eliminaciones.map(({ tabla, id, motivo }) => ({ tabla, id, motivo })),
+      }
       const registros: Registro[] = []
       for (const tabla of ORDEN_ENVIO) {
         const deEstaTabla = await db.table<Registro, string>(tabla).where('pendiente').equals(1).limit(TAMANO_LOTE - registros.length).toArray()
         cuerpo[tabla] = deEstaTabla.map(paraEnviar)
         registros.push(...deEstaTabla)
       }
-      return { cuerpo, registros }
+      return { cuerpo, registros, eliminaciones: eliminaciones.map((e) => e.id) }
     })
   }
 
-  async function aplicar(respuesta: Respuesta, enviados: Registro[]): Promise<void> {
+  async function aplicar(respuesta: Respuesta, enviados: Registro[], eliminacionesEnviadas: string[]): Promise<void> {
     const copiaEnviada = new Map(enviados.map((r) => [r.id, JSON.stringify(r)]))
 
-    await db.transaction('rw', [db.cierres, db.pagos, db.deudores, db.fiados, db.abonos, db.conflictos, db.meta], async () => {
+    await db.transaction('rw', [db.cierres, db.pagos, db.deudores, db.fiados, db.abonos, db.conflictos, db.meta, db.eliminaciones], async () => {
+      // Lo eliminado ya llegó al servidor; y lo que se eliminó en otro celular se quita aquí
+      // (aunque este celular lo hubiera corregido: eliminar gana)
+      await db.eliminaciones.bulkDelete(eliminacionesEnviadas)
+      for (const eliminado of respuesta.eliminados ?? []) {
+        if (eliminado.tabla === 'cierres') {
+          await db.cierres.delete(eliminado.id)
+          copiaEnviada.delete(eliminado.id)
+        }
+      }
+
       // RNF-12: se guarda la versión del servidor y la de este celular queda para que el dueño escoja
       for (const conflicto of respuesta.conflictos) {
         const servidor = cierreDelServidor(conflicto.servidor)

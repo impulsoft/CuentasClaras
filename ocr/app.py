@@ -13,7 +13,7 @@ from rapidocr import RapidOCR
 from comprobante import leer_comprobante
 from cuaderno import agrupar_renglones, leer_cuaderno
 
-app = FastAPI(title='OCR Cierre de Caja')
+app = FastAPI(title='OCR Cuentas Claras')
 
 # Comprobantes Nequi: llegan derechos y con letra grande, así que no se revisa si el texto está al
 # revés (Global.use_cls) y el texto se busca en la imagen achicada a 960 px (Det.limit_type max).

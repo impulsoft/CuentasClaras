@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">Cierre de Caja</string>
-    <string name="title_activity_main">Cierre de Caja</string>
+    <string name="app_name">Cuentas Claras</string>
+    <string name="title_activity_main">Cuentas Claras</string>
     <string name="package_name">online.impulsoft.cuentasclaras</string>
     <string name="custom_url_scheme">online.impulsoft.cuentasclaras</string>
 </resources>

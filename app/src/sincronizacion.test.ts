@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import { borrarDatosLocales, db } from './db'
-import { agregarPago, anularPago, guardarCierre, marcarNoAbrio, resolverConflicto } from './datos'
+import { agregarPago, anularPago, eliminarCierre, guardarCierre, marcarNoAbrio, resolverConflicto } from './datos'
 import { fiarAPersonaNueva } from './datosDeudores'
 import { useSesionStore } from './stores/sesion'
 import { useSincronizacionStore } from './stores/sincronizacion'
@@ -214,5 +214,63 @@ describe('sincronización (RF-30)', () => {
     ])
     expect(recibido.every((c) => (c.cierres as unknown[]).length <= 500)).toBe(true) // límite del servidor
     expect(useSincronizacionStore().pendientes).toBe(0)
+  })
+})
+
+describe('eliminar un cierre', () => {
+  const sincronizado = (id = 'c1') => ({
+    id, negocio_id: NEGOCIO, fecha: '2026-11-17', tipo: 'normal' as const, no_abrio: false, base: 100000, efectivo: 400000, salida_caja: 0,
+    total_historico: null, nequi_historico: null, modificado_en: null, version: 'v1', pendiente: 0 as const,
+  })
+
+  it('el día queda sin cierre, se conservan los pagos y se le avisa al servidor con el motivo', async () => {
+    await db.cierres.add(sincronizado())
+    await agregarPago(NEGOCIO, '2026-11-17', { medio: 'nequi', valor: 18000, hora: '11:15' })
+    await db.pagos.toCollection().modify({ pendiente: 0 })
+
+    expect(await eliminarCierre('2026-11-17', 'Lo hice en el día equivocado')).toBe(true)
+    expect(await db.cierres.count()).toBe(0)
+    expect(await db.pagos.count()).toBe(1)
+    expect(await db.eliminaciones.toArray()).toEqual([{ id: 'c1', tabla: 'cierres', motivo: 'Lo hice en el día equivocado', fecha: '2026-11-17' }])
+
+    servidor(() => respuestaVacia({ eliminados: [{ tabla: 'cierres', id: 'c1' }] }))
+    await useSincronizacionStore().sincronizar()
+
+    expect(recibido[0]!.eliminaciones).toEqual([{ tabla: 'cierres', id: 'c1', motivo: 'Lo hice en el día equivocado' }])
+    expect(await db.eliminaciones.count()).toBe(0)
+    expect(useSincronizacionStore().pendientes).toBe(0)
+  })
+
+  it('un cierre que nunca llegó al servidor se borra sin avisar', async () => {
+    await guardarCierre(NEGOCIO, '2026-11-17', { base: 100000, efectivo: 400000, salida_caja: 0 })
+
+    await eliminarCierre('2026-11-17', 'Me equivoqué')
+
+    expect(await db.cierres.count()).toBe(0)
+    expect(await db.eliminaciones.count()).toBe(0)
+  })
+
+  it('lo que se eliminó en otro celular se quita aquí, aunque este lo hubiera corregido', async () => {
+    await db.cierres.add({ ...sincronizado(), efectivo: 420000, pendiente: 1 })
+
+    servidor(() => respuestaVacia({ eliminados: [{ tabla: 'cierres', id: 'c1' }] }))
+    await useSincronizacionStore().sincronizar()
+
+    expect(await db.cierres.count()).toBe(0)
+  })
+
+  it('el día se puede volver a cerrar y viaja después de la eliminación', async () => {
+    await db.cierres.add(sincronizado())
+    await eliminarCierre('2026-11-17', 'Puse mal la base')
+    await guardarCierre(NEGOCIO, '2026-11-17', { base: 120000, efectivo: 400000, salida_caja: 0 })
+
+    servidor((cuerpo) => respuestaVacia({ eliminados: [{ tabla: 'cierres', id: 'c1' }], cierres: (cuerpo.cierres as Record<string, unknown>[]).map((c) => ({ ...c, negocio_id: NEGOCIO, version: 'v2' })) }))
+    await useSincronizacionStore().sincronizar()
+
+    expect(recibido[0]!.eliminaciones).toHaveLength(1)
+    expect(recibido[0]!.cierres).toHaveLength(1)
+    const cierres = await db.cierres.toArray()
+    expect(cierres).toHaveLength(1)
+    expect(cierres[0]).toMatchObject({ base: 120000, pendiente: 0 })
   })
 })

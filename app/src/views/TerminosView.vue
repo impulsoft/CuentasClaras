@@ -106,12 +106,12 @@ async function aceptar() {
   padding: 36px 24px 64px;
   padding-top: max(36px, env(safe-area-inset-top));
   text-align: center;
-  color: #ffffff;
-  background: var(--verde-700);
+  color: var(--boton-texto);
+  background: var(--boton-fondo);
 }
 
 .cabecera p {
-  color: var(--verde-50);
+  color: var(--primario-50);
 }
 
 .logo {
@@ -153,8 +153,8 @@ async function aceptar() {
   display: grid;
   place-items: center;
   border-radius: 14px;
-  color: var(--verde-700);
-  background: var(--verde-50);
+  color: var(--primario-700);
+  background: var(--primario-50);
 }
 
 /* Casilla grande: se puede tocar en cualquier parte del recuadro */
@@ -172,12 +172,12 @@ async function aceptar() {
 }
 
 .acepto.marcado {
-  border-color: var(--verde-600);
-  background: var(--verde-50);
+  border-color: var(--primario-600);
+  background: var(--primario-50);
 }
 
 .acepto:has(.oculto:focus-visible) {
-  outline: 3px solid rgb(29 158 117 / 0.4);
+  outline: 3px solid var(--anillo-foco);
   outline-offset: 2px;
 }
 
@@ -203,8 +203,8 @@ async function aceptar() {
 }
 
 .marcado .caja {
-  background: var(--verde-600);
-  border-color: var(--verde-600);
+  background: var(--primario-600);
+  border-color: var(--primario-600);
 }
 
 .pista {

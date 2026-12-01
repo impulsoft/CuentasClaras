@@ -1,5 +1,5 @@
 -- =====================================================================
--- Cierre de Caja: base de datos MySQL 8 (utf8mb4)
+-- Cuentas Claras: base de datos MySQL 8 (utf8mb4)
 --
 -- Generado desde las migraciones de Laravel (carpeta api/database/migrations),
 -- corriéndolas en MySQL 8.4.3. Si cambian las migraciones, hay que volver a generarlo.

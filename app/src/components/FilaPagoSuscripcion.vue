@@ -49,7 +49,7 @@ const conAnio = (fecha: string) => `${fechaCorta(fecha)} ${fecha.slice(0, 4)}`
 
 /* Un mes gratis (pago de $0) */
 .gratis {
-  color: var(--verde-700);
+  color: var(--primario-700);
 }
 
 /* Un toque cómodo aunque el texto sea pequeño */

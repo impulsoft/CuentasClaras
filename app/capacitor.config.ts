@@ -6,7 +6,7 @@ const pruebaLocal = process.env.CIERRE_API_LOCAL === '1';
 
 const config: CapacitorConfig = {
   appId: 'online.impulsoft.cuentasclaras',
-  appName: 'Cierre de Caja',
+  appName: 'Cuentas Claras',
   webDir: 'dist',
   android: {
     // La app corre en https://localhost: para llamar a http://10.0.2.2 hay que permitir contenido mixto
@@ -16,7 +16,7 @@ const config: CapacitorConfig = {
     // Recordatorio diario del cierre (src/recordatorio.ts): ícono blanco de la barra de estado y color verde
     LocalNotifications: {
       smallIcon: 'ic_stat_cierre',
-      iconColor: '#0F6E56',
+      iconColor: '#32676D',
     },
   },
 };

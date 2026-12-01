@@ -1,6 +1,7 @@
 import { pedir } from './api'
 import { fechaLarga, pesos } from './calculos'
 import { useSesionStore } from './stores/sesion'
+import type { SesionAbierta } from './sesiones'
 
 /*
  * Panel del admin (sección 4.1). Todo necesita internet (RNF-01): no se guarda en el celular.
@@ -95,7 +96,7 @@ function enlaceWhatsApp(n: NegocioAdmin, texto: (nombre: string) => string): str
 export function enlaceAyuda(n: NegocioAdmin, hoy: string): string | null {
   // "no ha registrado el cierre desde hace 6 días"
   const desde = n.actividad.ultimo_cierre ? `no ha registrado el cierre desde ${haceCuanto(n.actividad.ultimo_cierre, hoy)}` : 'todavía no ha hecho su primer cierre'
-  return enlaceWhatsApp(n, (nombre) => `Hola ${nombre}, le escribimos de Cierre de Caja. Vimos que ${desde}. ¿Le podemos ayudar con algo?`)
+  return enlaceWhatsApp(n, (nombre) => `Hola ${nombre}, le escribimos de Cuentas Claras. Vimos que ${desde}. ¿Le podemos ayudar con algo?`)
 }
 
 /*
@@ -115,7 +116,7 @@ export function enlaceCobro(n: NegocioAdmin): string | null {
   const cuando = dias < 0 ? `venció el ${fechaLarga(vence)}` : `vence ${dias === 0 ? 'hoy' : dias === 1 ? 'mañana' : `el ${fechaLarga(vence)}`}`
   const valor = n.ultimo_valor > 0 ? ` El valor es ${pesos(n.ultimo_valor)}.` : ''
   const cierre = dias < 0 ? 'Cuando haga el pago nos avisa por aquí para dejar el servicio al día.' : 'Cuando haga el pago nos avisa por aquí.'
-  return enlaceWhatsApp(n, (nombre) => `Hola ${nombre}, le escribimos de Cierre de Caja. Le recordamos que su mensualidad ${cuando}.${valor} ${cierre} ¡Gracias!`)
+  return enlaceWhatsApp(n, (nombre) => `Hola ${nombre}, le escribimos de Cuentas Claras. Le recordamos que su mensualidad ${cuando}.${valor} ${cierre} ¡Gracias!`)
 }
 
 /*
@@ -254,6 +255,8 @@ export interface CuentaUsuario {
   principal: boolean
   es_yo: boolean
   tiene_codigo_recuperacion: boolean
+  sesiones_abiertas: number // dispositivos donde tiene la sesión abierta
+  bloqueada_minutos: number | null // bloqueada por intentos fallidos al entrar: minutos que faltan
 }
 
 export interface UsuariosAdmin {
@@ -289,6 +292,8 @@ export interface MesNegocio {
   }[]
   pagos: { fecha: string; hora: string | null; medio: 'nequi' | 'otro'; valor: number | null; anulado_en: string | null }[]
   abonos_por_dia: Record<string, number>
+  // Cierres que el dueño eliminó: quién, cuándo y por qué
+  eliminados?: { fecha: string | null; motivo: string; eliminado_en: string | null; quien: string | null }[]
 }
 
 export function useAdminApi() {
@@ -318,6 +323,8 @@ export function useAdminApi() {
     editarUsuario: (id: number, datos: { nombre: string; usuario: string; telefono: string | null; email: string | null }) => enviar<CuentaUsuario>(`/usuarios/${id}`, datos, 'PUT'),
     temporalDe: (id: number) => enviar<{ contrasena_temporal: string }>(`/usuarios/${id}/contrasena`),
     accionUsuario: (id: number, accion: 'desactivar' | 'activar') => enviar<CuentaUsuario>(`/usuarios/${id}/${accion}`),
+    sesionesDe: (id: number) => get<SesionAbierta[]>(`/usuarios/${id}/sesiones`),
+    cerrarSesionesDe: (id: number) => enviar<{ cerradas: number }>(`/usuarios/${id}/cerrar-sesiones`),
     crearCodigo: () => enviar<{ codigo: string; creado_en: string }>('/codigo-recuperacion'),
     restablecer: (id: string) => enviar<{ contrasena_temporal: string }>(`/negocios/${id}/contrasena`),
   }

@@ -61,12 +61,12 @@ function aceptar() {
 .fondo {
   position: fixed;
   inset: 0;
-  z-index: 50;
+  z-index: 95; /* encima de la pantalla del PIN (90): "Salir de la cuenta" pide confirmar */
   display: flex;
   align-items: flex-end;
   justify-content: center;
   padding: 16px;
-  background: rgb(4 30 24 / 0.45);
+  background: var(--velo);
 }
 
 @media (min-width: 600px) {
@@ -92,8 +92,8 @@ function aceptar() {
   display: grid;
   place-items: center;
   border-radius: 50%;
-  background: var(--verde-50);
-  color: var(--verde-700);
+  background: var(--primario-50);
+  color: var(--primario-700);
 }
 
 .icono.peligro {
@@ -109,7 +109,8 @@ function aceptar() {
 }
 
 .boton.peligro {
-  background: var(--error);
+  color: var(--peligro-texto);
+  background: var(--peligro-fondo);
 }
 
 .dialogo-enter-active,
@@ -145,7 +146,7 @@ function aceptar() {
   left: 16px;
   right: 16px;
   bottom: 24px;
-  z-index: 60;
+  z-index: 96;
   display: flex;
   align-items: center;
   width: max-content;
@@ -153,7 +154,7 @@ function aceptar() {
   margin: 0 auto;
   padding: 14px 20px;
   border-radius: 20px;
-  background: var(--verde-900);
+  background: var(--primario-900);
   color: #ffffff;
   font-weight: 700;
   line-height: 1.3;

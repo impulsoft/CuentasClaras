@@ -125,15 +125,15 @@ const opciones = [
 }
 
 .opcion.activa {
-  border-color: var(--verde-600);
-  background: var(--verde-50);
+  border-color: var(--primario-600);
+  background: var(--primario-50);
 }
 
 .opcion input {
   width: 22px;
   height: 22px;
   margin: 0;
-  accent-color: var(--verde-600);
+  accent-color: var(--primario-600);
 }
 
 .dos {

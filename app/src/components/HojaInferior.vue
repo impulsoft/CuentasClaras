@@ -29,7 +29,7 @@ const emit = defineEmits<{ cerrar: []; enviar: [] }>()
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  background: rgb(4 30 24 / 0.45);
+  background: var(--velo);
 }
 
 .hoja {

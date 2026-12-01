@@ -43,15 +43,15 @@ const puedeReintentar = computed(() => sync.estado !== 'sincronizando' && (sync.
 }
 
 .estado svg {
-  color: var(--verde-600);
+  color: var(--primario-600);
 }
 
 .reintentar {
   font: inherit;
   font-weight: 600;
-  color: var(--verde-700);
+  color: var(--primario-700);
   padding: 2px 10px;
-  border: 1px solid var(--verde-200);
+  border: 1px solid var(--primario-200);
   border-radius: var(--radio-pildora);
   background: none;
   cursor: pointer;

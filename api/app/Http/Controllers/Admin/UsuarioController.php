@@ -3,13 +3,14 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\SesionController;
 use App\Models\Negocio;
 use App\Models\User;
+use App\Support\Sesiones;
 use Illuminate\Http\Request;
-use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use Laravel\Sanctum\PersonalAccessToken;
 
 /**
  * Usuarios del sistema, vistos por el admin: los administradores y las cuentas de cada negocio.
@@ -80,8 +81,24 @@ class UsuarioController extends Controller
         abort_if($usuario->is($request->user()), 422, 'Su propia contraseña se cambia en Cuenta → Cambiar contraseña.');
         $temporal = NegocioController::contrasenaTemporal();
         $usuario->update(['password' => $temporal, 'debe_cambiar_contrasena' => true, 'sesiones_validas_desde' => now()]);
+        SesionController::desbloquear($usuario->usuario); // si estaba bloqueada por intentos fallidos
 
         return ['contrasena_temporal' => $temporal];
+    }
+
+    // Las sesiones abiertas de una persona (en qué dispositivos y cuándo las usó)
+    public function sesiones(User $usuario)
+    {
+        return Sesiones::abiertas($usuario);
+    }
+
+    // "Cerrar sesión en todos sus dispositivos": por ejemplo, si el dueño perdió el celular.
+    // Sus datos no se pierden: al volver a entrar, lo que no se había subido se sube.
+    public function cerrarSesiones(Request $request, User $usuario)
+    {
+        abort_if($usuario->is($request->user()), 422, 'Sus propias sesiones se cierran en Cuenta.');
+
+        return ['cerradas' => $usuario->tokens()->delete()];
     }
 
     // RF-05 / RN-16: no puede entrar; lo que registró se conserva
@@ -120,10 +137,12 @@ class UsuarioController extends Controller
     public static function filas(Collection $usuarios, ?User $yo = null): array
     {
         $ids = $usuarios->pluck('id')->all();
-        $conexiones = DB::table('personal_access_tokens')
-            ->where('tokenable_type', User::class)->whereIn('tokenable_id', $ids)
-            ->groupBy('tokenable_id')->selectRaw('tokenable_id, MAX(last_used_at) AS ultima')
-            ->pluck('ultima', 'tokenable_id');
+        // Sesiones que todavía sirven (las vencidas no cuentan aunque sigan guardadas)
+        $porUsuario = $usuarios->keyBy('id');
+        $abiertas = PersonalAccessToken::where('tokenable_type', User::class)->whereIn('tokenable_id', $ids)->get()
+            ->each(fn (PersonalAccessToken $t) => $t->setRelation('tokenable', $porUsuario[$t->tokenable_id]))
+            ->reject(fn (PersonalAccessToken $t) => Sesiones::vencida($t))
+            ->countBy('tokenable_id');
         $principales = User::where('rol', User::DUENO)
             ->whereIn('negocio_id', $usuarios->pluck('negocio_id')->filter()->unique()->values())
             ->groupBy('negocio_id')->selectRaw('MIN(id) AS id')->pluck('id')->flip();
@@ -137,11 +156,13 @@ class UsuarioController extends Controller
             'rol' => $u->rol,
             'activo' => $u->activo,
             'debe_cambiar_contrasena' => $u->debe_cambiar_contrasena,
-            'ultima_conexion' => isset($conexiones[$u->id]) ? Carbon::parse($conexiones[$u->id])->toIso8601String() : null,
+            'ultima_conexion' => $u->ultima_conexion_en?->toIso8601String(),
             'negocio' => $u->negocio ? ['id' => $u->negocio->id, 'nombre' => $u->negocio->nombre] : null,
             'principal' => $principales->has($u->id),
             'es_yo' => $yo !== null && $u->is($yo),
             'tiene_codigo_recuperacion' => $u->rol === User::ADMIN && $u->codigo_recuperacion_en !== null,
+            'sesiones_abiertas' => $abiertas[$u->id] ?? 0,
+            'bloqueada_minutos' => SesionController::minutosBloqueada($u->usuario), // por intentos fallidos
         ])->all();
     }
 }

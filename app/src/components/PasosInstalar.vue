@@ -41,7 +41,7 @@ const guia = computed(() => {
         icono: IconDeviceDesktopDown,
         texto: 'Al final de la barra de direcciones (donde está la dirección de la página), haga clic en el ícono de <strong>instalar</strong>.',
       },
-      { icono: IconDotsVertical, texto: 'Si no lo ve, abra el menú de los <strong>tres puntos</strong> y busque <strong>Instalar Cierre de Caja</strong>.' },
+      { icono: IconDotsVertical, texto: 'Si no lo ve, abra el menú de los <strong>tres puntos</strong> y busque <strong>Instalar Cuentas Claras</strong>.' },
       { icono: IconCircleCheck, texto: 'Haga clic en <strong>Instalar</strong>. Listo: queda en el escritorio y en el menú de inicio.' },
     ],
   }
@@ -93,8 +93,8 @@ const guia = computed(() => {
   height: 46px;
   display: grid;
   place-items: center;
-  color: var(--verde-700);
-  background: var(--verde-50);
+  color: var(--primario-700);
+  background: var(--primario-50);
   border-radius: 14px;
 }
 
@@ -104,6 +104,6 @@ const guia = computed(() => {
   font-weight: 700;
   letter-spacing: 0.04em;
   text-transform: uppercase;
-  color: var(--verde-700);
+  color: var(--primario-700);
 }
 </style>

@@ -1,4 +1,4 @@
-# Modelo de base de datos: Cierre de Caja
+# Modelo de base de datos: Cuentas Claras
 
 Base de datos **MySQL 8** (`utf8mb4_unicode_ci`) llamada `cierre_caja`. El modelo sale de las migraciones de Laravel (`api/database/migrations`); el script equivalente está en [`cierre_caja.sql`](cierre_caja.sql) y se probó importándolo en MySQL 8.4.3.
 

@@ -28,20 +28,20 @@ export default defineConfig({
       registerType: 'autoUpdate',
       // Se registra en src/main.ts, solo en el navegador: en la APK los archivos ya vienen en el celular
       injectRegister: false,
-      includeAssets: ['favicon.svg'],
+      includeAssets: ['favicon.png', 'icons/apple-touch-icon.png', 'marca/*.png'],
       workbox: {
         // La letra Outfit también queda guardada para verse igual sin internet (solo el alfabeto latino: tildes y ñ incluidas)
         globPatterns: ['**/*.{js,css,html,svg,png}', 'assets/outfit-latin-wght-normal-*.woff2'],
       },
       manifest: {
-        name: 'Cierre de Caja',
-        short_name: 'Cierre de Caja',
+        name: 'Cuentas Claras',
+        short_name: 'Cuentas Claras',
         description: 'Cierre de caja diario, pagos Nequi y fiados, con o sin internet.',
         lang: 'es-CO',
         start_url: '/',
         display: 'standalone',
         orientation: 'portrait',
-        theme_color: '#0f6e56', // el verde de la barra superior
+        theme_color: '#32676d', // el petróleo de la marca
         background_color: '#ffffff',
         icons: [
           { src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png' },

@@ -56,7 +56,7 @@ const deudores = useDeudoresStore()
 }
 
 .pestana.activa {
-  color: var(--verde-700);
+  color: var(--primario-700);
 }
 
 /* Rayita arriba del ícono activo */
@@ -73,7 +73,7 @@ const deudores = useDeudoresStore()
   height: 3px;
   margin-left: -14px;
   border-radius: 0 0 3px 3px;
-  background: var(--verde-700);
+  background: var(--primario-700);
 }
 
 .icono {
@@ -93,9 +93,9 @@ const deudores = useDeudoresStore()
   font-size: 0.75rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
-  color: #ffffff;
-  background: var(--error);
-  border: 2px solid #ffffff;
+  color: var(--peligro-texto);
+  background: var(--peligro-fondo);
+  border: 2px solid var(--superficie);
   border-radius: var(--radio-pildora);
 }
 

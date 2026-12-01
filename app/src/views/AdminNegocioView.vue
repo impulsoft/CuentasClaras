@@ -378,7 +378,7 @@ async function retirar() {
         <!-- A pedido del dueño (Ley 1581): no se puede deshacer -->
         <section v-if="!negocio.datos_borrados_en" class="tarjeta">
           <h2>Cancelar el servicio</h2>
-          <p class="suave">Si el dueño pide dejar de usar Cierre de Caja y que se borre su información, hágalo aquí.</p>
+          <p class="suave">Si el dueño pide dejar de usar Cuentas Claras y que se borre su información, hágalo aquí.</p>
           <button class="boton secundario peligro" @click="abrirRetiro"><IconTrash :size="22" aria-hidden="true" /> Retirar negocio</button>
         </section>
       </template>
@@ -436,12 +436,12 @@ async function retirar() {
   padding: 18px 16px 16px;
   color: #ffffff;
   border-radius: var(--radio-tarjeta);
-  background-color: var(--verde-700);
+  background-color: var(--portada);
   background-image:
-    radial-gradient(circle at 100% 0%, rgb(46 186 140 / 0.5), transparent 55%),
+    radial-gradient(circle at 100% 0%, var(--portada-brillo), transparent 55%),
     radial-gradient(rgb(255 255 255 / 0.08) 1px, transparent 1.6px);
   background-size: auto, 20px 20px;
-  box-shadow: 0 10px 24px rgb(15 110 86 / 0.25);
+  box-shadow: 0 10px 24px var(--portada-sombra);
 }
 
 /* Vencido o bloqueado: el encabezado en rojo oscuro; desactivado, en gris */
@@ -514,13 +514,13 @@ async function retirar() {
   padding: 4px 12px;
   font-size: 0.78rem;
   font-weight: 600;
-  color: var(--verde-800);
+  color: var(--portada-tinta);
   background: #ffffff;
   border-radius: var(--radio-pildora);
 }
 
 .portada.mal .portada-estado {
-  color: var(--error);
+  color: var(--error-tinta);
 }
 
 .portada.aviso .portada-estado {
@@ -571,13 +571,13 @@ async function retirar() {
 .pagar {
   flex: 1;
   min-width: 0;
-  color: var(--verde-800);
+  color: var(--portada-tinta);
   background: #ffffff;
   box-shadow: none;
 }
 
 .portada.mal .pagar {
-  color: var(--error);
+  color: var(--error-tinta);
 }
 
 .portada.aviso .pagar {
@@ -719,8 +719,8 @@ async function retirar() {
   display: grid;
   place-items: center;
   border-radius: 12px;
-  color: var(--verde-700);
-  background: var(--verde-50);
+  color: var(--primario-700);
+  background: var(--primario-50);
 }
 
 .acceso-textos {
@@ -755,8 +755,8 @@ async function retirar() {
   gap: 2px;
   padding: 16px 18px;
   border-radius: var(--radio-control);
-  color: var(--verde-900);
-  background: var(--verde-50);
+  color: var(--primario-900);
+  background: var(--primario-50);
 }
 
 .vence strong {
@@ -797,9 +797,9 @@ h3 {
 }
 
 .borrar {
-  color: #fff;
-  background: var(--error);
-  border-color: var(--error);
+  color: var(--peligro-texto);
+  background: var(--peligro-fondo);
+  border-color: var(--peligro-fondo);
 }
 
 .borrar:disabled {

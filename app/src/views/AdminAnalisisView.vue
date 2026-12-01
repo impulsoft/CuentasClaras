@@ -61,8 +61,8 @@ onMounted(cargar)
   padding: 4px 12px;
   font-size: 0.8rem;
   font-weight: 600;
-  color: var(--verde-800);
-  background: var(--verde-50);
+  color: var(--primario-800);
+  background: var(--primario-50);
   border-radius: var(--radio-pildora);
 }
 
@@ -91,7 +91,7 @@ onMounted(cargar)
 }
 
 .excel:hover {
-  border-color: var(--verde-200);
+  border-color: var(--primario-200);
 }
 
 .excel:active {
@@ -107,8 +107,8 @@ onMounted(cargar)
   margin-top: -23px;
   display: grid;
   place-items: center;
-  color: var(--verde-700);
-  background: var(--verde-50);
+  color: var(--primario-700);
+  background: var(--primario-50);
   border-radius: 13px;
 }
 

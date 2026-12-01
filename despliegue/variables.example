@@ -36,3 +36,10 @@ MAIL_PORT=587
 MAIL_USERNAME=cuenta.del.sistema@gmail.com
 MAIL_PASSWORD=CAMBIAR
 MAIL_FROM_ADDRESS=cuenta.del.sistema@gmail.com
+
+# Cuánto dura una sesión, en minutos (opcional: si no se ponen, se usan estos)
+#   Admin: se cierra tras 30 minutos sin usar el panel y, aunque lo use, a las 12 horas
+#   Dueño: se cierra tras 30 días sin que la app hable con el servidor (en el celular lo protege el PIN)
+# SESION_ADMIN_SIN_USO=30
+# SESION_ADMIN_MAXIMO=720
+# SESION_DUENO_SIN_USO=43200

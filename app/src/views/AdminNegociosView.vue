@@ -290,12 +290,12 @@ const campos = [
   padding: 18px 16px 16px;
   color: #ffffff;
   border-radius: var(--radio-tarjeta);
-  background-color: var(--verde-700);
+  background-color: var(--portada);
   background-image:
-    radial-gradient(circle at 100% 0%, rgb(46 186 140 / 0.5), transparent 55%),
+    radial-gradient(circle at 100% 0%, var(--portada-brillo), transparent 55%),
     radial-gradient(rgb(255 255 255 / 0.08) 1px, transparent 1.6px);
   background-size: auto, 20px 20px;
-  box-shadow: 0 10px 24px rgb(15 110 86 / 0.25);
+  box-shadow: 0 10px 24px var(--portada-sombra);
 }
 
 .resumen-fila {
@@ -363,13 +363,13 @@ const campos = [
 
 .nuevo {
   width: 100%;
-  color: var(--verde-800);
+  color: var(--portada-tinta);
   background: #ffffff;
   box-shadow: none;
 }
 
 .nuevo:hover {
-  background: var(--verde-50);
+  background: var(--primario-50);
 }
 
 .buscar input {
@@ -417,13 +417,14 @@ const campos = [
 }
 
 .filtro.activo {
-  color: #ffffff;
-  background: var(--texto);
-  border-color: var(--texto);
+  color: var(--boton-texto);
+  background: var(--boton-fondo);
+  border-color: var(--boton-fondo);
 }
 
 .filtro.activo .cuenta {
-  color: rgb(255 255 255 / 0.7);
+  color: var(--boton-texto);
+  opacity: 0.7;
 }
 
 /* ---------- Tarjeta de cada negocio ---------- */
@@ -437,8 +438,8 @@ const campos = [
 
 /* Colores por estado: el círculo, la etiqueta y la barrita */
 .negocio {
-  --tono: var(--verde-700);
-  --tono-fondo: var(--verde-50);
+  --tono: var(--primario-700);
+  --tono-fondo: var(--primario-50);
   position: relative;
   display: grid;
   gap: 12px;
@@ -459,8 +460,8 @@ const campos = [
 }
 
 .negocio.aviso {
-  --tono: #a86207;
-  --tono-fondo: #fdf0db;
+  --tono: var(--aviso-fuerte);
+  --tono-fondo: var(--aviso-fondo);
 }
 
 .negocio.mal {
@@ -604,8 +605,8 @@ const campos = [
   display: grid;
   place-items: center;
   border-radius: 18px;
-  color: var(--verde-700);
-  background: var(--verde-50);
+  color: var(--primario-700);
+  background: var(--primario-50);
 }
 
 .subtitulo {

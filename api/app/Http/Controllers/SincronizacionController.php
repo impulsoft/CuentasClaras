@@ -6,6 +6,7 @@ use App\Http\Middleware\SesionVigente;
 use App\Models\Abono;
 use App\Models\Cierre;
 use App\Models\Deudor;
+use App\Models\Eliminacion;
 use App\Models\Fiado;
 use App\Models\Pago;
 use Illuminate\Database\Eloquent\Model;
@@ -21,6 +22,10 @@ use Illuminate\Support\Facades\Log;
  * conocía. Si el servidor tiene otra versión distinta, no se sobrescribe: se devuelve como
  * conflicto para que el dueño escoja (RNF-12). Lo registrado sin internet nunca se rechaza
  * por estar bloqueado el negocio ni por llegar tarde (RN-27).
+ *
+ * Eliminar un cierre: el celular manda la eliminación (con el motivo); el servidor borra el
+ * cierre, lo anota en "eliminaciones" y les avisa a los otros celulares en "eliminados". Un
+ * celular con una copia vieja de ese cierre no lo puede volver a crear.
  */
 class SincronizacionController extends Controller
 {
@@ -99,14 +104,23 @@ class SincronizacionController extends Controller
             'abonos.*.nota' => ['nullable', 'string', 'max:255'],
             'abonos.*.anulado_en' => ['nullable', 'date'],
             'abonos.*.motivo_anulacion' => ['nullable', 'required_with:abonos.*.anulado_en', 'string', 'max:255'],
+            'eliminaciones' => ['array', 'max:500'],
+            'eliminaciones.*.tabla' => ['required', 'in:cierres'],
+            'eliminaciones.*.id' => ['required', 'uuid'],
+            'eliminaciones.*.motivo' => ['required', 'string', 'max:255'],
         ]);
 
         $inicio = now();
-        $negocioId = $request->user()->negocio_id;
+        $usuario = $request->user();
+        $negocioId = $usuario->negocio_id;
         $conflictos = [];
 
-        // En orden: los fiados y abonos necesitan a su deudor, y un abono por Nequi a su pago (RN-39)
-        DB::transaction(function () use ($datos, $negocioId, &$conflictos) {
+        // En orden: primero lo eliminado (así el día queda libre si se volvió a cerrar); los fiados
+        // y abonos necesitan a su deudor, y un abono por Nequi a su pago (RN-39)
+        DB::transaction(function () use ($datos, $negocioId, $usuario, &$conflictos) {
+            foreach ($datos['eliminaciones'] ?? [] as $eliminacion) {
+                $this->eliminarCierre($eliminacion, $negocioId, $usuario->id);
+            }
             foreach ($datos['deudores'] ?? [] as $deudor) {
                 $this->guardarDeudor($deudor, $negocioId);
             }
@@ -152,8 +166,33 @@ class SincronizacionController extends Controller
             'deudores' => $cambios(Deudor::class, 'deudores'),
             'fiados' => $cambios(Fiado::class, 'fiados'),
             'abonos' => $cambios(Abono::class, 'abonos'),
+            // Lo que se eliminó en otro dispositivo (y lo que este acaba de eliminar), para quitarlo
+            'eliminados' => Eliminacion::query()
+                ->when($desde, fn ($q) => $q->where(fn ($q) => $q
+                    ->where('updated_at', '>=', $desde)
+                    ->orWhereIn('registro_id', [
+                        ...array_column($datos['eliminaciones'] ?? [], 'id'),
+                        ...array_column($datos['cierres'] ?? [], 'id'),
+                    ])))
+                ->get(['tabla', 'registro_id'])
+                ->map(fn (Eliminacion $e) => ['tabla' => $e->tabla, 'id' => $e->registro_id]),
             'conflictos' => $conflictos,
         ];
+    }
+
+    // El día vuelve a quedar "Sin cierre"; los pagos y abonos de ese día se conservan
+    private function eliminarCierre(array $datos, string $negocioId, int $usuarioId): void
+    {
+        $cierre = Cierre::withoutGlobalScope('negocio')->find($datos['id']);
+        if (! $cierre || $cierre->negocio_id !== $negocioId) {
+            return; // ya se había eliminado, nunca llegó al servidor o es de otro negocio
+        }
+
+        Eliminacion::firstOrCreate(
+            ['tabla' => 'cierres', 'registro_id' => $cierre->id],
+            ['fecha' => $cierre->fecha, 'motivo' => $datos['motivo'], 'usuario_id' => $usuarioId],
+        );
+        $cierre->delete();
     }
 
     private function guardarCierre(array $datos, string $negocioId): ?array
@@ -162,6 +201,11 @@ class SincronizacionController extends Controller
 
         if ($existente && $existente->negocio_id !== $negocioId) {
             return null; // un id de otro negocio nunca se toca (RNF-08)
+        }
+
+        // Ese cierre ya se eliminó (desde este u otro celular): una copia vieja no lo revive
+        if (! $existente && Eliminacion::where('tabla', 'cierres')->where('registro_id', $datos['id'])->exists()) {
+            return null;
         }
 
         $valores = $this->horaLocal(array_intersect_key($datos, array_flip(self::CAMPOS_CIERRE)), 'modificado_en');

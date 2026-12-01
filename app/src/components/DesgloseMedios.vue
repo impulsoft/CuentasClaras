@@ -59,19 +59,19 @@ const medios = computed(() => porMedio(props.desglose))
 }
 
 .efectivo {
-  background: #1baf7a;
+  background: var(--medio-efectivo);
 }
 
 .nequi {
-  background: #6250d6;
+  background: var(--medio-nequi);
 }
 
 .otros {
-  background: #eda100;
+  background: var(--medio-otros);
 }
 
 .sinDetalle {
-  background: #b9c0bc;
+  background: var(--medio-sin-detalle);
 }
 
 .medios {

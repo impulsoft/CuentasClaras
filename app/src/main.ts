@@ -6,6 +6,7 @@ import './style.css'
 import App from './App.vue'
 import router from './router'
 import { prepararInstalar } from './instalar'
+import { aplicarTema, seguirAlSistema } from './tema'
 
 // RNF-03: si el navegador no entiende "gap" en flexbox (WebViews viejos de Android 7), se activan
 // los márgenes de respaldo que agrega scripts/respaldo-gap.mjs
@@ -55,5 +56,9 @@ if (Capacitor.isNativePlatform()) {
   import('virtual:pwa-register').then(({ registerSW }) => registerSW({ immediate: true }))
   prepararInstalar() // botón "Instalar la app" (pantalla de entrar y Mi cuenta)
 }
+
+// Modo claro u oscuro antes de mostrar la app (sin destello blanco al abrir en oscuro)
+aplicarTema()
+seguirAlSistema()
 
 createApp(App).use(createPinia()).use(router).mount('#app')

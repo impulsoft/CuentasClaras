@@ -3,8 +3,10 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\SesionController;
 use App\Models\Abono;
 use App\Models\Cierre;
+use App\Models\Eliminacion;
 use App\Models\Negocio;
 use App\Models\Pago;
 use App\Models\PagoSuscripcion;
@@ -66,12 +68,8 @@ class NegocioController extends Controller
         $cierres = Cierre::whereIn('negocio_id', $ids)->where('tipo', 'normal')
             ->groupBy('negocio_id')->selectRaw('negocio_id, MAX(fecha) AS ultimo')
             ->pluck('ultimo', 'negocio_id');
-        $conexiones = DB::table('personal_access_tokens')
-            ->join('users', 'users.id', '=', 'personal_access_tokens.tokenable_id')
-            ->where('personal_access_tokens.tokenable_type', User::class)
-            ->whereIn('users.negocio_id', $ids)
-            ->groupBy('users.negocio_id')
-            ->selectRaw('users.negocio_id AS negocio_id, MAX(personal_access_tokens.last_used_at) AS ultima')
+        $conexiones = User::whereIn('negocio_id', $ids)
+            ->groupBy('negocio_id')->selectRaw('negocio_id, MAX(ultima_conexion_en) AS ultima')
             ->pluck('ultima', 'negocio_id');
 
         $actividad = [];
@@ -293,6 +291,7 @@ class NegocioController extends Controller
             'debe_cambiar_contrasena' => true,
             'sesiones_validas_desde' => now(),
         ]);
+        SesionController::desbloquear($dueno->usuario); // si estaba bloqueada por intentos fallidos
 
         return ['contrasena_temporal' => $temporal];
     }
@@ -337,6 +336,14 @@ class NegocioController extends Controller
                 'valor' => $p->valor,
                 'anulado_en' => $p->anulado_en?->toIso8601String(),
             ]),
+            // Cierres que el dueño eliminó: el admin ve quién, cuándo y por qué
+            'eliminados' => $delNegocio(Eliminacion::class)->where('tabla', 'cierres')->with('usuario:id,nombre')->orderBy('created_at')->get()
+                ->map(fn (Eliminacion $e) => [
+                    'fecha' => $e->fecha?->toDateString(),
+                    'motivo' => $e->motivo,
+                    'eliminado_en' => $e->created_at?->toIso8601String(),
+                    'quien' => $e->usuario?->nombre,
+                ]),
             'abonos_por_dia' => $delNegocio(Abono::class)->whereNull('anulado_en')->groupBy('fecha')
                 ->selectRaw('fecha, SUM(valor) AS total')->get()
                 ->mapWithKeys(fn ($fila) => [substr((string) $fila->getRawOriginal('fecha'), 0, 10) => (int) $fila->total]),

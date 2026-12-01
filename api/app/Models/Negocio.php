@@ -169,6 +169,7 @@ class Negocio extends Model
             $delNegocio(Deudor::class)->delete();
             $delNegocio(Pago::class)->delete();
             $delNegocio(Cierre::class)->delete();
+            $delNegocio(Eliminacion::class)->delete();
             $this->update(['datos_borrados_en' => now()]);
 
             Storage::disk('local')->delete($fotos->all());

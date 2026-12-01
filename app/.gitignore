@@ -22,3 +22,6 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Lo genera scripts/cabeceras-seguridad.mjs al armar la imagen web
+docker/seguridad.conf

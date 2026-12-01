@@ -11,6 +11,7 @@ import {
   IconHandStop,
   IconMoodEmpty,
   IconReceiptOff,
+  IconTrash,
   IconUserDollar,
   IconWallet,
 } from '@tabler/icons-vue'
@@ -104,6 +105,11 @@ const dia = computed(() => {
 })
 const tieneCierre = computed(() => !!dia.value.cierre && !dia.value.cierre.no_abrio)
 
+// Cierres de este día que el dueño eliminó (puede haber más de uno si lo rehízo varias veces)
+const eliminadosDelDia = computed(() => (datos.value?.eliminados ?? []).filter((e) => e.fecha === seleccionado.value))
+const cuando = (iso: string | null) =>
+  iso ? new Date(iso).toLocaleString('es-CO', { timeZone: 'America/Bogota', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : ''
+
 // Lo que se contó en la caja (los días del cuaderno o de Excel solo traen el total, RN-35)
 const filasCaja = computed(() => {
   const c = dia.value.cierre
@@ -116,7 +122,7 @@ const filasCaja = computed(() => {
 })
 
 // Cómo se repartió lo vendido: los mismos colores que ve el dueño
-const COLORES = { efectivo: '#1d9e75', nequi: '#7f77dd', otros: '#378add', sinDetalle: '#b4b2a9' }
+const COLORES = { efectivo: 'var(--medio-efectivo)', nequi: 'var(--medio-nequi)', otros: 'var(--medio-otros)', sinDetalle: 'var(--medio-sin-detalle)' }
 const partes = computed(() => {
   const t = dia.value.totales
   const lista = [
@@ -238,6 +244,15 @@ const fechaTitulo = computed(() => {
           <span>{{ dia.cierre?.no_abrio ? 'Este día el negocio no abrió.' : 'Este día no tiene cierre.' }}</span>
         </p>
 
+        <!-- Cierres eliminados por el dueño ese día -->
+        <div v-for="(e, i) in eliminadosDelDia" :key="i" class="eliminado">
+          <IconTrash :size="20" aria-hidden="true" class="icono-fila" />
+          <span>
+            <strong>{{ e.quien ?? 'El dueño' }} eliminó un cierre de este día</strong>
+            <span class="eliminado-dato">{{ cuando(e.eliminado_en) }} · Motivo: {{ e.motivo }}</span>
+          </span>
+        </div>
+
         <!-- RN-26: solo el total, sin nombres -->
         <p v-if="dia.abonos" class="abonos">
           <IconUserDollar :size="20" aria-hidden="true" class="icono-fila" />
@@ -258,12 +273,12 @@ const fechaTitulo = computed(() => {
   padding: 14px 12px;
   color: #ffffff;
   border-radius: var(--radio-tarjeta);
-  background-color: var(--verde-700);
+  background-color: var(--portada);
   background-image:
-    radial-gradient(circle at 100% 0%, rgb(46 186 140 / 0.5), transparent 55%),
+    radial-gradient(circle at 100% 0%, var(--portada-brillo), transparent 55%),
     radial-gradient(rgb(255 255 255 / 0.08) 1px, transparent 1.6px);
   background-size: auto, 20px 20px;
-  box-shadow: 0 10px 24px rgb(15 110 86 / 0.25);
+  box-shadow: 0 10px 24px var(--portada-sombra);
 }
 
 .portada-arriba {
@@ -390,7 +405,7 @@ const fechaTitulo = computed(() => {
   display: grid;
   gap: 4px;
   padding: 16px;
-  background: var(--fondo);
+  background: var(--superficie-suave);
   border-radius: 14px;
 }
 
@@ -490,7 +505,7 @@ const fechaTitulo = computed(() => {
   margin: 0;
   padding: 14px;
   color: var(--texto-suave);
-  background: var(--fondo);
+  background: var(--superficie-suave);
   border-radius: 14px;
 }
 
@@ -506,27 +521,52 @@ const fechaTitulo = computed(() => {
   border-radius: 50%;
 }
 
+/* Cierre eliminado por el dueño */
+.eliminado {
+  display: flex;
+  align-items: flex-start;
+  padding: 12px 14px;
+  color: var(--error);
+  background: var(--error-fondo);
+  border-radius: 14px;
+}
+
+.eliminado .icono-fila {
+  margin-top: 2px;
+  color: var(--error);
+}
+
+.eliminado strong,
+.eliminado-dato {
+  display: block;
+}
+
+.eliminado-dato {
+  font-size: 0.85rem;
+  color: var(--texto-suave);
+}
+
 /* Abonos del día: solo el total */
 .abonos {
   display: flex;
   align-items: center;
   margin: 0;
   padding: 12px 14px;
-  background: var(--verde-50);
+  background: var(--primario-50);
   border-radius: 14px;
 }
 
 .abonos span {
   flex: 1;
-  color: var(--verde-800);
+  color: var(--primario-800);
 }
 
 .abonos .icono-fila {
-  color: var(--verde-700);
+  color: var(--primario-700);
 }
 
 .abonos strong {
-  color: var(--verde-800);
+  color: var(--primario-800);
 }
 
 /* Celulares angostos: las tres cifras una debajo de la otra (nombre a la izquierda, valor a la derecha) */

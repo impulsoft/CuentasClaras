@@ -230,8 +230,8 @@ async function anular(pago: Pago) {
   display: grid;
   place-items: center;
   border-radius: 12px;
-  color: var(--verde-700);
-  background: var(--verde-50);
+  color: var(--primario-700);
+  background: var(--primario-50);
 }
 
 .nombre {
@@ -273,7 +273,7 @@ async function anular(pago: Pago) {
 
 .fila-pago:hover,
 .fila-pago:active {
-  background: rgb(15 110 86 / 0.06);
+  background: var(--primario-50);
 }
 
 .fila-contenido {
@@ -300,7 +300,7 @@ async function anular(pago: Pago) {
 }
 
 .con-foto {
-  color: var(--verde-600);
+  color: var(--primario-600);
 }
 
 .flecha-fila {
@@ -317,7 +317,7 @@ async function anular(pago: Pago) {
   margin: 0;
   font-size: 2rem;
   font-weight: 700;
-  color: var(--verde-800);
+  color: var(--primario-800);
 }
 
 .detalle-valor.tachado {
@@ -357,9 +357,9 @@ async function anular(pago: Pago) {
   min-height: 50px;
   font: inherit;
   font-weight: 600;
-  color: var(--verde-700);
-  background: #f5fbf8;
-  border: 1px dashed var(--verde-200);
+  color: var(--primario-700);
+  background: var(--primario-50);
+  border: 1px dashed var(--primario-200);
   border-radius: 12px;
   cursor: pointer;
   transition-property: background-color, transform;
@@ -367,7 +367,7 @@ async function anular(pago: Pago) {
 }
 
 .agregar:hover {
-  background: var(--verde-50);
+  background: var(--primario-50);
 }
 
 .agregar:active {
@@ -387,7 +387,7 @@ async function anular(pago: Pago) {
   padding: 12px 16px;
   font: inherit;
   text-align: left;
-  color: var(--verde-700);
+  color: var(--primario-700);
   background: var(--superficie);
   border: 1.5px solid var(--borde-campo);
   border-radius: 14px;
@@ -397,8 +397,8 @@ async function anular(pago: Pago) {
 }
 
 .opcion:hover {
-  border-color: var(--verde-600);
-  background: var(--verde-50);
+  border-color: var(--primario-600);
+  background: var(--primario-50);
 }
 
 .opcion:active {
@@ -423,7 +423,7 @@ async function anular(pago: Pago) {
   gap: 10px;
   min-height: 52px;
   font-weight: 700;
-  color: var(--verde-700);
+  color: var(--primario-700);
 }
 
 .girando {

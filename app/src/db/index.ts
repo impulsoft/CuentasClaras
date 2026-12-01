@@ -109,6 +109,14 @@ export interface FotoComprobante {
   repetido: boolean // RN-05: la referencia ya está cargada
 }
 
+// Un cierre que el dueño eliminó y todavía no se le ha avisado al servidor
+export interface EliminacionPendiente {
+  id: string // id del cierre eliminado
+  tabla: 'cierres'
+  motivo: string
+  fecha: string
+}
+
 export interface Meta {
   clave: 'desde' | 'ultima_sincronizacion' | 'estado_negocio' | 'negocio'
   valor: string
@@ -123,6 +131,7 @@ export const db = new Dexie('cierre-de-caja') as Dexie & {
   conflictos: EntityTable<Conflicto, 'id'>
   meta: EntityTable<Meta, 'clave'>
   fotos: EntityTable<FotoComprobante, 'id'>
+  eliminaciones: EntityTable<EliminacionPendiente, 'id'>
 }
 
 db.version(1).stores({
@@ -151,6 +160,11 @@ db.version(4).stores({
   deudores: 'id, telefono, pendiente',
   fiados: 'id, deudor_id, fecha, pendiente',
   abonos: 'id, deudor_id, pago_id, fecha, pendiente',
+})
+
+// v5: eliminar un cierre de caja (se avisa al servidor en la sincronización)
+db.version(5).stores({
+  eliminaciones: 'id',
 })
 
 // Al cerrar sesión se borra todo: otro dueño podría entrar en el mismo celular

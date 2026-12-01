@@ -24,6 +24,13 @@ export class ErrorApi extends Error {
   }
 }
 
+// Si el servidor dice que la sesión ya no sirve (venció, se cerró desde otro lado o cambió la
+// contraseña), la tienda de la sesión se entera aquí y lleva a la pantalla de entrar
+let alPerderSesion: (() => void) | null = null
+export function cuandoSePierdaLaSesion(accion: () => void): void {
+  alPerderSesion = accion
+}
+
 interface Opciones {
   metodo?: 'GET' | 'POST' | 'PUT' | 'DELETE'
   cuerpo?: unknown
@@ -54,7 +61,11 @@ export async function pedir<T>(ruta: string, { metodo = 'GET', cuerpo, token }: 
 
   const datos = await respuesta.json().catch(() => ({}))
   if (!respuesta.ok) {
-    const mensaje = datos.mensaje ?? datos.message ?? 'Ocurrió un error. Intente de nuevo.'
+    if (respuesta.status === 401 && token) alPerderSesion?.()
+    // El límite de intentos de Laravel responde en inglés ("Too Many Attempts.")
+    const mensaje =
+      datos.mensaje ??
+      (respuesta.status === 429 ? 'Demasiados intentos seguidos. Espere un minuto e intente de nuevo.' : (datos.message ?? 'Ocurrió un error. Intente de nuevo.'))
     throw new ErrorApi(mensaje, respuesta.status, datos.codigo, datos.errors ?? {})
   }
   return datos as T
@@ -69,6 +80,7 @@ export async function traerArchivo(ruta: string, token: string | null): Promise<
     throw new ErrorApi('No hay conexión con el servidor.', 0, 'sin_conexion')
   }
   if (!respuesta.ok) {
+    if (respuesta.status === 401 && token) alPerderSesion?.()
     const datos = await respuesta.json().catch(() => ({}))
     throw new ErrorApi(datos.message ?? 'No se pudo traer el archivo.', respuesta.status, datos.codigo, datos.errors ?? {})
   }

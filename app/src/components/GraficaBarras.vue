@@ -126,14 +126,14 @@ const alto = (valor: number) => (maximo.value > 0 ? Math.max((valor / maximo.val
   display: block;
   max-width: 40px;
   margin: 0 auto;
-  background: #5dcaa5;
+  background: var(--primario-200);
   border-radius: 3px 3px 0 0;
   transition-property: background-color;
   transition-duration: 150ms;
 }
 
 .columna.activa .relleno {
-  background: var(--verde-700);
+  background: var(--primario-700);
 }
 
 /* Centrada sobre la barra sin "translate" (RNF-03) */

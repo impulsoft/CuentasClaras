@@ -21,6 +21,7 @@ const iniciales = computed(() =>
 const tono = computed(() => {
   const c = props.cuenta
   if (!c.activo) return 'apagada'
+  if (c.bloqueada_minutos) return 'bloqueada'
   if (c.debe_cambiar_contrasena) return 'aviso'
   if (!c.ultima_conexion) return 'nueva'
   return c.rol === 'admin' ? 'admin' : 'bien'
@@ -43,6 +44,7 @@ const tono = computed(() => {
       <span class="renglon estado">
         <i class="punto" aria-hidden="true" />
         <template v-if="!cuenta.activo">Desactivada</template>
+        <template v-else-if="cuenta.bloqueada_minutos">Bloqueada por intentos fallidos</template>
         <template v-else-if="cuenta.debe_cambiar_contrasena">Contraseña temporal sin cambiar</template>
         <template v-else>{{ cuenta.ultima_conexion ? `Usó la app ${haceCuanto(cuenta.ultima_conexion, hoy())}` : 'Todavía no ha entrado' }}</template>
       </span>
@@ -57,8 +59,8 @@ li + li {
 }
 
 .fila-cuenta {
-  --tono: var(--verde-700);
-  --tono-fondo: var(--verde-50);
+  --tono: var(--primario-700);
+  --tono-fondo: var(--primario-50);
   position: relative;
   display: block;
   width: 100%;
@@ -73,8 +75,22 @@ li + li {
 }
 
 .fila-cuenta.admin {
-  --tono: #ffffff;
-  --tono-fondo: var(--verde-700);
+  --tono: var(--boton-texto);
+  --tono-fondo: var(--boton-fondo);
+}
+
+.fila-cuenta.bloqueada {
+  --tono: var(--error);
+  --tono-fondo: var(--error-fondo);
+}
+
+.bloqueada .estado {
+  font-weight: 600;
+  color: var(--error);
+}
+
+.bloqueada .punto {
+  background: var(--error);
 }
 
 .fila-cuenta.aviso {
@@ -147,7 +163,7 @@ li + li {
   margin-right: 6px;
   vertical-align: 1px;
   border-radius: 50%;
-  background: var(--verde-600);
+  background: var(--primario-600);
 }
 
 .aviso .estado {
@@ -181,7 +197,7 @@ li + li {
 
 @media (hover: hover) {
   .fila-cuenta:hover .flecha {
-    color: var(--verde-700);
+    color: var(--primario-700);
   }
 }
 </style>

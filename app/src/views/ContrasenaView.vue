@@ -94,13 +94,13 @@ async function guardar() {
   padding: 36px 24px 56px;
   padding-top: max(36px, env(safe-area-inset-top));
   text-align: center;
-  color: #ffffff;
-  background: var(--verde-700);
+  color: var(--boton-texto);
+  background: var(--boton-fondo);
 }
 
 .cabecera p {
   max-width: 34ch;
-  color: var(--verde-50);
+  color: var(--primario-50);
 }
 
 .cabecera + .pantalla {

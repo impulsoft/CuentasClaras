@@ -188,12 +188,12 @@ async function alCrear() {
   padding: 18px 16px 16px;
   color: #ffffff;
   border-radius: var(--radio-tarjeta);
-  background-color: var(--verde-700);
+  background-color: var(--portada);
   background-image:
-    radial-gradient(circle at 100% 0%, rgb(46 186 140 / 0.5), transparent 55%),
+    radial-gradient(circle at 100% 0%, var(--portada-brillo), transparent 55%),
     radial-gradient(rgb(255 255 255 / 0.08) 1px, transparent 1.6px);
   background-size: auto, 20px 20px;
-  box-shadow: 0 10px 24px rgb(15 110 86 / 0.25);
+  box-shadow: 0 10px 24px var(--portada-sombra);
 }
 
 .resumen-fila {
@@ -301,8 +301,8 @@ async function alCrear() {
   font: inherit;
   font-size: 0.92rem;
   font-weight: 600;
-  color: var(--verde-700);
-  background: var(--verde-50);
+  color: var(--primario-700);
+  background: var(--primario-50);
   border: none;
   border-radius: var(--radio-pildora);
   cursor: pointer;
@@ -314,7 +314,7 @@ async function alCrear() {
 }
 
 .nuevo:hover {
-  background: #d2efe4;
+  background: var(--primario-200);
 }
 
 .lista {
@@ -362,9 +362,9 @@ async function alCrear() {
 }
 
 .filtro.activo {
-  color: #ffffff;
-  background: var(--verde-700);
-  border-color: var(--verde-700);
+  color: var(--boton-texto);
+  background: var(--boton-fondo);
+  border-color: var(--boton-fondo);
 }
 
 .filtro-cifra {

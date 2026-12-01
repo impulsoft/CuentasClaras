@@ -21,7 +21,7 @@ const sesion = useSesionStore()
       <li>Cuando termine de pagar, puede pedir que los borren.</li>
     </ul>
     <p class="suave pequeno">
-      El negocio es el responsable de sus datos y la aplicación Cierre de Caja solo los guarda de forma segura, según la Ley 1581 de 2012 de
+      El negocio es el responsable de sus datos y la aplicación Cuentas Claras solo los guarda de forma segura, según la Ley 1581 de 2012 de
       protección de datos personales.
     </p>
     <template #acciones>

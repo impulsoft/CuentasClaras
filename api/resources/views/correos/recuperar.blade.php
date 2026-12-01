@@ -4,7 +4,7 @@
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;margin:0 auto;background:#ffffff;border:1px solid #e6eae8;border-radius:16px">
     <tr>
       <td style="padding:28px 24px">
-        <p style="margin:0 0 4px;font-size:14px;color:#5a6560">Cierre de Caja</p>
+        <p style="margin:0 0 4px;font-size:14px;color:#5a6560">Cuentas Claras</p>
         <h1 style="margin:0 0 16px;font-size:22px">Cambie su contraseña</h1>
         <p style="margin:0 0 16px;font-size:16px;line-height:1.5">
           Hola {{ \Illuminate\Support\Str::before($usuario->nombre, ' ') }}, alguien pidió cambiar la contraseña del usuario

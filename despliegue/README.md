@@ -30,7 +30,7 @@ Al terminar, abra `http://IP-DEL-VPS:3000` y cree la cuenta de administrador de 
 
 ## 2. Crear el servicio
 
-1. En Dokploy: **Projects → Create Project** (por ejemplo, "Cierre de Caja").
+1. En Dokploy: **Projects → Create Project** (por ejemplo, "Cuentas Claras").
 2. Dentro del proyecto: **Create Service → Compose**.
 3. En **Provider** escoja GitHub, conecte la cuenta, y escoja el repositorio y la rama `main`.
 4. **Compose Path:** `./docker-compose.yml`.

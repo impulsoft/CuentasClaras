@@ -373,12 +373,12 @@ const esFiado = (registro: Fiado | Abono): registro is Fiado => 'descripcion' in
   padding: 18px 16px 16px;
   color: #ffffff;
   border-radius: var(--radio-tarjeta);
-  background-color: var(--verde-700);
+  background-color: var(--portada);
   background-image:
-    radial-gradient(circle at 100% 0%, rgb(46 186 140 / 0.5), transparent 55%),
+    radial-gradient(circle at 100% 0%, var(--portada-brillo), transparent 55%),
     radial-gradient(rgb(255 255 255 / 0.08) 1px, transparent 1.6px);
   background-size: auto, 20px 20px;
-  box-shadow: 0 10px 24px rgb(15 110 86 / 0.25);
+  box-shadow: 0 10px 24px var(--portada-sombra);
 }
 
 .portada.mal {
@@ -440,13 +440,13 @@ const esFiado = (registro: Fiado | Abono): registro is Fiado => 'descripcion' in
   padding: 4px 12px;
   font-size: 0.78rem;
   font-weight: 600;
-  color: var(--verde-800);
+  color: var(--portada-tinta);
   background: #ffffff;
   border-radius: var(--radio-pildora);
 }
 
 .portada.mal .portada-estado {
-  color: var(--error);
+  color: var(--error-tinta);
 }
 
 .portada.aviso .portada-estado {
@@ -508,7 +508,7 @@ const esFiado = (registro: Fiado | Abono): registro is Fiado => 'descripcion' in
   justify-content: center;
   margin-right: 10px;
   font-weight: 700;
-  color: var(--verde-800);
+  color: var(--portada-tinta);
   text-decoration: none;
   background: #ffffff;
   border-radius: var(--radio-control);
@@ -522,7 +522,7 @@ const esFiado = (registro: Fiado | Abono): registro is Fiado => 'descripcion' in
 }
 
 .portada.mal .abonar {
-  color: var(--error);
+  color: var(--error-tinta);
 }
 
 .portada.aviso .abonar {
@@ -579,7 +579,7 @@ const esFiado = (registro: Fiado | Abono): registro is Fiado => 'descripcion' in
 }
 
 .atajo:hover {
-  border-color: var(--verde-200);
+  border-color: var(--primario-200);
 }
 
 .atajo:active {
@@ -592,8 +592,8 @@ const esFiado = (registro: Fiado | Abono): registro is Fiado => 'descripcion' in
   margin-bottom: 8px;
   display: grid;
   place-items: center;
-  color: var(--verde-700);
-  background: var(--verde-50);
+  color: var(--primario-700);
+  background: var(--primario-50);
   border-radius: 12px;
 }
 
@@ -661,18 +661,18 @@ const esFiado = (registro: Fiado | Abono): registro is Fiado => 'descripcion' in
 }
 
 .fila-icono.fiado {
-  color: #8a5a0b;
+  color: var(--aviso-fuerte);
   background: var(--aviso-fondo);
 }
 
 .fila-icono.abono {
-  color: var(--verde-700);
-  background: var(--verde-50);
+  color: var(--primario-700);
+  background: var(--primario-50);
 }
 
 .fila-icono.nequi {
-  color: #5b52c7;
-  background: #eeedfe;
+  color: var(--medio-nequi-texto);
+  background: var(--medio-nequi-fondo);
 }
 
 .fila-titulo {
@@ -689,7 +689,7 @@ const esFiado = (registro: Fiado | Abono): registro is Fiado => 'descripcion' in
 
 .fila-dato .ok {
   font-weight: 600;
-  color: var(--verde-700);
+  color: var(--primario-700);
 }
 
 .fila-valor {
@@ -702,7 +702,7 @@ const esFiado = (registro: Fiado | Abono): registro is Fiado => 'descripcion' in
 }
 
 .fila-valor.abono {
-  color: var(--verde-700);
+  color: var(--primario-700);
 }
 
 .vacio {
@@ -717,7 +717,7 @@ const esFiado = (registro: Fiado | Abono): registro is Fiado => 'descripcion' in
   justify-content: space-between;
   padding: 14px 16px;
   font-weight: 600;
-  background: var(--fondo);
+  background: var(--superficie-suave);
   border-radius: 12px;
 }
 

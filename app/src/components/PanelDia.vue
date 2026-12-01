@@ -10,13 +10,14 @@ import {
   IconDoorOff,
   IconPencil,
   IconReceiptOff,
+  IconTrash,
   IconWallet,
 } from '@tabler/icons-vue'
 import CampoPesos from './CampoPesos.vue'
 import PagosDelDia from './PagosDelDia.vue'
 import AbonosDelDia from './AbonosDelDia.vue'
 import { avisoBase, fechaLarga, pesos, totalesDelDia, vendidoEnEfectivo } from '../calculos'
-import { cierreDelDia, guardarCierre, marcarNoAbrio, pagosDelDia, resolverConflicto, ultimaBase, useConsulta } from '../datos'
+import { cierreDelDia, eliminarCierre, guardarCierre, marcarNoAbrio, pagosDelDia, resolverConflicto, ultimaBase, useConsulta } from '../datos'
 import { db, type Cierre } from '../db'
 import { useSincronizacionStore } from '../stores/sincronizacion'
 import { useDialogoStore } from '../stores/dialogo'
@@ -122,6 +123,31 @@ async function noAbrioEsteDia() {
   programarRecordatorios()
 }
 
+/*
+ * Eliminar el cierre (o el "No abrió"): el día vuelve a quedar sin cierre para hacerlo de nuevo.
+ * Los pagos y abonos de ese día se conservan. Se pide el motivo (lo ve el admin).
+ */
+async function eliminar() {
+  const esNoAbrio = noAbrio.value
+  const motivo = await dialogo.pedirTexto(
+    esNoAbrio ? `¿Quitar el "No abrió" del ${fechaLarga(props.fecha)}?` : `¿Eliminar el cierre del ${fechaLarga(props.fecha)}?`,
+    'Motivo',
+    '',
+    esNoAbrio ? 'Quitar' : 'Eliminar cierre',
+    {
+      mensaje: 'El día queda sin cierre para hacerlo de nuevo. Los pagos Nequi, los otros pagos y los abonos de ese día se conservan.',
+      peligro: true,
+    },
+  )
+  if (!motivo) return
+  await eliminarCierre(props.fecha, motivo)
+  editando.value = false
+  aviso.value = ''
+  dialogo.avisar(esNoAbrio ? 'Listo: el día quedó sin cierre' : 'Cierre eliminado')
+  sync.programar()
+  programarRecordatorios() // si es de hoy, vuelve el aviso "¿Ya hizo el cierre?"
+}
+
 // RNF-12
 async function resolver(quedarseConEste: boolean) {
   await resolverConflicto(conflicto.value!.id, quedarseConEste)
@@ -144,7 +170,7 @@ const filasDetalle = computed(() => {
 })
 
 // Cómo se repartió lo vendido: una barra con un color por medio de pago y su leyenda
-const COLORES = { efectivo: '#1d9e75', nequi: '#7f77dd', otros: '#378add', sinDetalle: '#b4b2a9' }
+const COLORES = { efectivo: 'var(--medio-efectivo)', nequi: 'var(--medio-nequi)', otros: 'var(--medio-otros)', sinDetalle: 'var(--medio-sin-detalle)' }
 const partes = computed(() => {
   const t = totales.value
   const lista = [
@@ -232,6 +258,10 @@ const partes = computed(() => {
         <IconPencil :size="22" aria-hidden="true" />
         Corregir cierre
       </button>
+      <button v-if="!soloConsulta" type="button" class="boton-texto eliminar" @click="eliminar">
+        <IconTrash :size="20" aria-hidden="true" />
+        Eliminar cierre
+      </button>
     </template>
 
     <!-- Día "No abrió" (RN-31): los pagos que lleguen cuentan en este día -->
@@ -242,6 +272,10 @@ const partes = computed(() => {
       <button v-if="!soloConsulta" class="boton secundario" @click="editando = true">
         <IconPencil :size="22" aria-hidden="true" />
         Registrar el cierre de este día
+      </button>
+      <button v-if="!soloConsulta" type="button" class="boton-texto eliminar" @click="eliminar">
+        <IconTrash :size="20" aria-hidden="true" />
+        Quitar "No abrió"
       </button>
     </template>
 
@@ -289,6 +323,15 @@ const partes = computed(() => {
 </template>
 
 <style scoped>
+.eliminar {
+  justify-self: center;
+  color: var(--error);
+}
+
+.eliminar:hover {
+  background: var(--error-fondo);
+}
+
 .panel {
   gap: 16px;
 }
@@ -307,7 +350,7 @@ const partes = computed(() => {
   position: sticky;
   bottom: 0;
   z-index: 2;
-  box-shadow: 0 0 0 8px var(--fondo), 0 8px 20px rgb(15 110 86 / 0.25);
+  box-shadow: 0 0 0 8px var(--fondo), 0 8px 20px var(--portada-sombra);
 }
 
 .cabecera {

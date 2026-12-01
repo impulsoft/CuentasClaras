@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useRoute } from 'vue-router'
-import { IconAlertTriangle, IconCashRegister, IconCircleCheck, IconEye, IconEyeOff, IconLock } from '@tabler/icons-vue'
+import { IconAlertTriangle, IconCircleCheck, IconEye, IconEyeOff, IconLock } from '@tabler/icons-vue'
 import { ErrorApi, pedir } from '../api'
 
 /*
@@ -47,8 +47,8 @@ async function guardar() {
 <template>
   <div class="entrada">
     <header class="bienvenida">
-      <span class="logo" aria-hidden="true"><IconCashRegister :size="34" :stroke-width="1.8" /></span>
-      <h1>Cierre de Caja</h1>
+      <img class="logo" src="/marca/logo.png" alt="" aria-hidden="true" />
+      <h1>Cuentas Claras</h1>
     </header>
 
     <main class="pantalla">
@@ -106,17 +106,17 @@ async function guardar() {
   padding: 36px 24px 64px;
   padding-top: max(36px, env(safe-area-inset-top));
   text-align: center;
-  color: #ffffff;
-  background: var(--verde-700);
+  color: var(--boton-texto);
+  background: var(--boton-fondo);
 }
 
 .logo {
+  display: block;
   width: 64px;
   height: 64px;
-  display: grid;
-  place-items: center;
-  border-radius: 20px;
-  background: rgb(255 255 255 / 0.14);
+  border-radius: 22%; /* el logo es un cuadro redondeado: se recorta lo negro de las esquinas */
+  object-fit: cover;
+  box-shadow: 0 12px 24px rgb(0 0 0 / 0.35);
 }
 
 .bienvenida h1 {

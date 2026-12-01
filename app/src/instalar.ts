@@ -5,7 +5,7 @@ import { Capacitor } from '@capacitor/core'
  * Instalar la app desde el navegador (PWA), con un botón en la pantalla de entrar y en "Mi cuenta".
  * El botón sale siempre en el navegador mientras la app no esté instalada:
  * - Si el navegador avisó con "beforeinstallprompt" que se puede instalar (Chrome o Edge, en la
- *   versión publicada), el botón abre la ventana del sistema "¿Instalar Cierre de Caja?".
+ *   versión publicada), el botón abre la ventana del sistema "¿Instalar Cuentas Claras?".
  * - Si no (iPhone, Firefox, Samsung Internet, o el aviso todavía no ha llegado), se muestran los
  *   pasos para instalarla desde el menú del navegador.
  * No sale en la APK ni cuando la app ya está abierta como app instalada.

@@ -1,12 +1,15 @@
 <?php
 
+use App\Http\Controllers\SesionController;
 use App\Models\Negocio;
 use App\Models\Pago;
 use App\Models\User;
+use App\Support\Sesiones;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
 use Illuminate\Support\Facades\Storage;
+use Laravel\Sanctum\PersonalAccessToken;
 
 Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
@@ -45,6 +48,7 @@ Artisan::command('cierre:admin {--restablecer : Vuelve a poner la contraseña de
     if ($this->option('restablecer')) {
         $admin->update(['password' => $contrasena, 'activo' => true, 'desactivado_en' => null]);
         $admin->tokens()->delete();
+        SesionController::desbloquear($admin->usuario);
         $this->info("Listo: el admin «{$usuario}» ya entra con la contraseña de ADMIN_CONTRASENA.");
 
         return 0;
@@ -85,6 +89,23 @@ Artisan::command('comprobantes:borrar-fotos', function () {
 })->purpose('Borra las fotos de comprobantes: las de un pago a los 90 días y las que no se usaron a los 7 (RN-43)');
 
 Schedule::command('comprobantes:borrar-fotos')->dailyAt('03:00');
+
+// Borra las sesiones vencidas (ya no sirven, pero quedaban guardadas). Ver App\Support\Sesiones
+Artisan::command('sesiones:limpiar', function () {
+    $borradas = 0;
+    PersonalAccessToken::with('tokenable')->chunkById(200, function ($tokens) use (&$borradas) {
+        foreach ($tokens as $token) {
+            if (Sesiones::vencida($token)) {
+                $token->delete();
+                $borradas++;
+            }
+        }
+    });
+
+    $this->info("Sesiones vencidas borradas: {$borradas}");
+})->purpose('Borra las sesiones que ya vencieron');
+
+Schedule::command('sesiones:limpiar')->dailyAt('03:15');
 
 /*
  * RN-34 / RN-16: un negocio con 6 meses sin servicio (suscripción vencida, bloqueado o dueño

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { Capacitor } from '@capacitor/core'
 import {
@@ -7,13 +7,19 @@ import {
   IconBuildingStore,
   IconCamera,
   IconDeviceMobileDown,
+  IconFingerprint,
   IconKey,
   IconLifebuoy,
+  IconLock,
   IconLogout,
+  IconMoon,
   IconShieldCheck,
+  IconSun,
   IconUserCircle,
+  IconVolume,
 } from '@tabler/icons-vue'
 import HojaInferior from './HojaInferior.vue'
+import ListaSesiones from './ListaSesiones.vue'
 import { useSesionStore } from '../stores/sesion'
 import { useDialogoStore } from '../stores/dialogo'
 import { useSincronizacionStore } from '../stores/sincronizacion'
@@ -22,6 +28,12 @@ import { guardarAjuste, leerAjuste, programarRecordatorios } from '../recordator
 import { useAdminApi } from '../admin'
 import { fechaCorta } from '../calculos'
 import { enCelular, instalar, sePuedeInstalar } from '../instalar'
+import { guardarSonido, sonarMonedas, sonidoActivo } from '../sonido'
+import { alternarTema, escogerTema, oscuroActivo, temaEscogido, type Tema } from '../tema'
+import { useBloqueoStore } from '../stores/bloqueo'
+import { huellaDisponible, pedirHuella } from '../huella'
+import { cambiarHuella, usaHuella } from '../pin'
+import { cerrarMisOtrasSesiones, misSesiones, type SesionAbierta } from '../sesiones'
 
 // Barra verde de arriba: el negocio y el botón "Cuenta" (cambiar contraseña, RF-47, y salir, RF-02)
 const props = defineProps<{ titulo: string; admin?: boolean }>()
@@ -40,6 +52,79 @@ const HORAS = Array.from({ length: 13 }, (_, i) => {
   const m = String(minutos % 60).padStart(2, '0')
   return { valor: `${String(h).padStart(2, '0')}:${m}`, texto: `${h - 12}:${m} p. m.` }
 })
+
+// PIN y huella del dueño (src/pin.ts): cambiar el PIN y prender o apagar la huella
+const bloqueo = useBloqueoStore()
+const hayLector = ref(false)
+const huella = ref(usaHuella())
+onMounted(async () => {
+  hayLector.value = !props.admin && (await huellaDisponible())
+})
+
+function cambiarPin() {
+  abierta.value = false
+  bloqueo.cambiarPin()
+}
+
+async function cambiarUsoHuella() {
+  if (!huella.value) {
+    cambiarHuella(false)
+    return dialogo.avisar('Ya no se desbloquea con la huella')
+  }
+  // Para prenderla, primero se comprueba que el dedo sí se reconoce
+  if (await pedirHuella()) {
+    cambiarHuella(true)
+    dialogo.avisar('Listo: puede desbloquear con su huella')
+  } else {
+    huella.value = false
+    dialogo.avisar('No se reconoció la huella')
+  }
+}
+
+// Dónde está abierta la cuenta (se trae al abrir "Mi cuenta"; sin internet no se muestra)
+const sesiones = ref<SesionAbierta[] | null>(null)
+watch(abierta, async (siAbierta) => {
+  if (!siAbierta) return
+  try {
+    sesiones.value = await misSesiones(sesion.token)
+  } catch {
+    sesiones.value = null
+  }
+})
+
+async function cerrarOtras() {
+  const otras = (sesiones.value ?? []).filter((s) => !s.esta).length
+  const confirmo = await dialogo.confirmar({
+    titulo: '¿Cerrar la sesión en los otros dispositivos?',
+    mensaje: `Se cierra en ${otras === 1 ? 'el otro dispositivo' : `los otros ${otras} dispositivos`}. Aquí sigue abierta. Úselo si perdió un celular o entró en un equipo ajeno.`,
+    aceptar: 'Cerrar en los otros',
+    cancelar: 'Cancelar',
+    peligro: true,
+  })
+  if (!confirmo) return
+  try {
+    await cerrarMisOtrasSesiones(sesion.token)
+    sesiones.value = (sesiones.value ?? []).filter((s) => s.esta)
+    dialogo.avisar('Sesión cerrada en los otros dispositivos')
+  } catch {
+    dialogo.avisar('No se pudo. Revise la conexión.')
+  }
+}
+
+// Apariencia: automático (como el celular), claro u oscuro
+const TEMAS: { valor: Tema; texto: string }[] = [
+  { valor: 'auto', texto: 'Automático' },
+  { valor: 'claro', texto: 'Claro' },
+  { valor: 'oscuro', texto: 'Oscuro' },
+]
+
+// Sonido de monedas al abrir la app: apagado de entrada; al prenderlo suena una vez para probarlo
+const sonido = ref(sonidoActivo())
+function cambiarSonido() {
+  guardarSonido(sonido.value)
+  if (sonido.value) sonarMonedas([0, 230, 450], 650)
+  dialogo.avisar(sonido.value ? 'Sonido al abrir la app prendido' : 'Sonido al abrir la app apagado')
+}
 
 /*
  * Acceso directo a la cámara para un pago Nequi (RF-17), desde cualquier pantalla del dueño: la
@@ -121,6 +206,12 @@ defineExpose({ crearCodigo })
         <h1>{{ titulo }}</h1>
         <slot />
       </div>
+      <!-- Acceso rápido: cambiar entre oscuro y claro (también se escoge en Mi cuenta > Apariencia) -->
+      <button class="salir" :aria-label="oscuroActivo ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'" @click="alternarTema">
+        <IconSun v-if="oscuroActivo" :size="24" aria-hidden="true" />
+        <IconMoon v-else :size="24" aria-hidden="true" />
+        <span>{{ oscuroActivo ? 'Claro' : 'Oscuro' }}</span>
+      </button>
       <template v-if="!admin && !sync.soloConsulta">
         <button class="salir" aria-label="Tomar foto de un pago Nequi" :disabled="comprobantes.leyendo" @click="entradaCamara?.click()">
           <IconCamera :size="24" aria-hidden="true" />
@@ -157,6 +248,53 @@ defineExpose({ crearCodigo })
         </span>
       </label>
       <p v-if="recordatorio.activo" class="suave pequeno">Si ya hizo el cierre ese día, no le llega el aviso.</p>
+    </section>
+    <template v-if="!admin">
+      <button type="button" class="boton secundario" @click="cambiarPin"><IconLock :size="22" aria-hidden="true" /> Cambiar mi PIN</button>
+      <section v-if="hayLector" class="recuadro recordatorio">
+        <label class="casilla">
+          <input v-model="huella" type="checkbox" @change="cambiarUsoHuella" />
+          <span>
+            <IconFingerprint :size="20" aria-hidden="true" class="campana" />
+            Desbloquear con la huella
+          </span>
+        </label>
+      </section>
+    </template>
+    <section class="recuadro apariencia">
+      <strong id="titulo-apariencia">Apariencia</strong>
+      <div class="temas" role="radiogroup" aria-labelledby="titulo-apariencia">
+        <button
+          v-for="t in TEMAS"
+          :key="t.valor"
+          type="button"
+          role="radio"
+          class="tema"
+          :class="{ activo: temaEscogido === t.valor }"
+          :aria-checked="temaEscogido === t.valor"
+          @click="escogerTema(t.valor)"
+        >
+          {{ t.texto }}
+        </button>
+      </div>
+      <p class="suave pequeno">{{ temaEscogido === 'auto' ? 'Igual que su celular o computador.' : temaEscogido === 'oscuro' ? 'Fondo oscuro, más descansado de noche.' : 'Fondo blanco.' }}</p>
+    </section>
+    <section class="recuadro recordatorio">
+      <label class="casilla">
+        <input v-model="sonido" type="checkbox" @change="cambiarSonido" />
+        <span>
+          <IconVolume :size="20" aria-hidden="true" class="campana" />
+          Sonido de monedas al abrir la app
+        </span>
+      </label>
+      <p v-if="sonido" class="suave pequeno">Suena bajito. Si el celular está en silencio o en vibración, no suena.</p>
+    </section>
+    <section v-if="sesiones && sesiones.length" class="recuadro codigo">
+      <strong>Dónde está abierta su cuenta</strong>
+      <ListaSesiones :sesiones="sesiones" />
+      <button v-if="sesiones.length > 1" type="button" class="boton secundario salir-cuenta" @click="cerrarOtras">
+        <IconLogout :size="22" aria-hidden="true" /> Cerrar sesión en los otros dispositivos
+      </button>
     </section>
     <button type="button" class="boton secundario" @click="cambiarContrasena"><IconKey :size="22" aria-hidden="true" /> Cambiar contraseña</button>
     <button v-if="sePuedeInstalar" type="button" class="boton secundario" @click="instalarApp">
@@ -212,8 +350,8 @@ defineExpose({ crearCodigo })
   display: grid;
   place-items: center;
   border-radius: 12px;
-  color: var(--verde-700);
-  background: var(--verde-50);
+  color: var(--primario-700);
+  background: var(--primario-50);
 }
 
 .textos {
@@ -266,11 +404,60 @@ h1 {
   margin-left: -6px;
 }
 
+/* Celulares angostos: los botones de la barra (Oscuro, Nequi, Cuenta) más angostos, para que quepa el nombre */
+@media (max-width: 360px) {
+  .salir {
+    min-width: 44px;
+    padding: 4px 3px;
+  }
+
+  .contenido {
+    gap: 8px;
+  }
+}
+
 /* En el celular (hasta 430 px) el ícono de la tienda (solo adorno) se quita para que quepa el nombre del negocio */
 @media (max-width: 430px) {
   .logo {
     display: none;
   }
+}
+
+/* Apariencia: tres botones como un interruptor (sin "gap" en flex: grid) */
+.apariencia {
+  display: grid;
+  gap: 10px;
+}
+
+.apariencia p {
+  margin: 0;
+}
+
+.temas {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  padding: 4px;
+  background: var(--superficie-suave);
+  border-radius: 12px;
+}
+
+.tema {
+  min-height: 42px;
+  font: inherit;
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: var(--texto-suave);
+  background: none;
+  border: none;
+  border-radius: 9px;
+  cursor: pointer;
+}
+
+.tema.activo {
+  color: var(--texto);
+  background: var(--superficie);
+  box-shadow: var(--sombra-2);
 }
 
 .quien {
@@ -300,6 +487,6 @@ h1 {
 .campana {
   margin-right: 4px;
   vertical-align: -3px;
-  color: var(--verde-700);
+  color: var(--primario-700);
 }
 </style>

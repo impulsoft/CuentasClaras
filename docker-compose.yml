@@ -1,4 +1,4 @@
-# Servidor de producción de Cierre de Caja, para desplegar con Dokploy (ver despliegue/README.md).
+# Servidor de producción de Cuentas Claras, para desplegar con Dokploy (ver despliegue/README.md).
 #
 # Servicios:
 #   api          API de Laravel (lleva dominio en Dokploy, puerto 80)
@@ -12,7 +12,7 @@
 # No poner container_name ni publicar puertos: Dokploy se encarga de los dominios y del https.
 
 x-entorno-api: &entorno-api
-  APP_NAME: Cierre de Caja
+  APP_NAME: Cuentas Claras
   APP_ENV: production
   APP_DEBUG: "false"
   APP_KEY: ${APP_KEY:?Falta APP_KEY}
@@ -40,7 +40,11 @@ x-entorno-api: &entorno-api
   MAIL_USERNAME: ${MAIL_USERNAME:-}
   MAIL_PASSWORD: ${MAIL_PASSWORD:-}
   MAIL_FROM_ADDRESS: ${MAIL_FROM_ADDRESS:-}
-  MAIL_FROM_NAME: Cierre de Caja
+  MAIL_FROM_NAME: Cuentas Claras
+  # Cuánto dura una sesión, en minutos (ver api/app/Support/Sesiones.php). Opcionales
+  SESION_ADMIN_SIN_USO: ${SESION_ADMIN_SIN_USO:-30}
+  SESION_ADMIN_MAXIMO: ${SESION_ADMIN_MAXIMO:-720}
+  SESION_DUENO_SIN_USO: ${SESION_DUENO_SIN_USO:-43200}
   # El proxy de Dokploy (Traefik) está en las redes internas de Docker. No usar "*" (ver bootstrap/app.php).
   PROXIES_CONFIABLES: 10.0.0.0/8,172.16.0.0/12,192.168.0.0/16
 

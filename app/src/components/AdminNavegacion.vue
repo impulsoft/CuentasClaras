@@ -53,7 +53,7 @@ import { IconBuildingStore, IconLayoutDashboard, IconUsers } from '@tabler/icons
 }
 
 .pestana.activa {
-  color: var(--verde-700);
+  color: var(--primario-700);
 }
 
 /* Rayita arriba del ícono activo */
@@ -66,6 +66,6 @@ import { IconBuildingStore, IconLayoutDashboard, IconUsers } from '@tabler/icons
   height: 3px;
   margin-left: -14px;
   border-radius: 0 0 3px 3px;
-  background: var(--verde-700);
+  background: var(--primario-700);
 }
 </style>

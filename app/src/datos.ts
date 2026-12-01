@@ -123,6 +123,24 @@ export async function marcarNoAbrio(negocioId: string, fecha: string): Promise<v
   })
 }
 
+/*
+ * Eliminar el cierre de un día: el día vuelve a quedar "Sin cierre" para hacerlo de nuevo.
+ * Los pagos (Nequi y otros) y los abonos de ese día se conservan. Si el cierre ya estaba en el
+ * servidor, se le avisa en la próxima sincronización con el motivo (lo ve el admin).
+ * Devuelve false si el día no tenía cierre.
+ */
+export async function eliminarCierre(fecha: string, motivo: string): Promise<boolean> {
+  return db.transaction('rw', [db.cierres, db.eliminaciones, db.conflictos], async () => {
+    const cierre = await cierreDelDia(fecha)
+    if (!cierre) return false
+    await db.cierres.delete(cierre.id)
+    await db.conflictos.where('fecha').equals(fecha).delete()
+    // Si nunca llegó al servidor, no hay nada que avisar
+    if (cierre.version) await db.eliminaciones.put({ id: cierre.id, tabla: 'cierres', motivo, fecha })
+    return true
+  })
+}
+
 export interface DatosNuevoPago {
   medio: 'nequi' | 'otro'
   valor: number

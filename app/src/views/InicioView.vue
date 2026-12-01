@@ -230,7 +230,7 @@ const promedioDia = computed(() => (diasCerrados.value ? Math.round(totalMes.val
 
 /* Falta el cierre: una franja verde a la izquierda llama la atención sin gritar */
 .hoy.pendiente {
-  box-shadow: inset 4px 0 0 var(--verde-600), var(--sombra-1);
+  box-shadow: inset 4px 0 0 var(--primario-600), var(--sombra-1);
 }
 
 /* ---------- Cifras del mes ---------- */

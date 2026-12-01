@@ -55,7 +55,7 @@ function tecla(evento: KeyboardEvent) {
   position: fixed;
   inset: 0;
   z-index: 35; /* sobre la navegación de abajo (30), debajo de la ventana del pago Nequi (40) */
-  background: rgb(4 30 24 / 0.45);
+  background: var(--velo);
 }
 
 .lateral {
