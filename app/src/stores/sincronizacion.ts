@@ -177,6 +177,10 @@ export const useSincronizacionStore = defineStore('sincronizacion', () => {
       for (;;) {
         const lote = await tomarLote()
         respuesta = await pedir<Respuesta>('/sincronizar', { metodo: 'POST', token: sesion.token, cuerpo: lote.cuerpo })
+        // Con señal débil la respuesta puede llegar cortada: se trata como falta de conexión y se reintenta
+        if (!respuesta?.negocio || !Array.isArray(respuesta.cierres) || !Array.isArray(respuesta.conflictos)) {
+          throw new ErrorApi('La respuesta del servidor llegó incompleta.', 0, 'sin_conexion')
+        }
         await aplicar(respuesta, lote.registros, lote.eliminaciones)
         envios++
         if (lote.registros.length < TAMANO_LOTE || envios >= MAX_ENVIOS) break

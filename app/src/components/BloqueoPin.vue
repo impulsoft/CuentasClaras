@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-import { IconBackspace, IconEye, IconEyeOff, IconFingerprint, IconLock, IconShieldLock } from '@tabler/icons-vue'
+import { IconBackspace, IconEye, IconEyeOff, IconFaceId, IconFingerprint, IconLock, IconShieldLock } from '@tabler/icons-vue'
 import { ErrorApi, pedir } from '../api'
-import { huellaDisponible, pedirHuella } from '../huella'
-import { cambiarHuella, crearPin, intentosRestantes, LARGO_PIN, pinFacil, reiniciarIntentos, revisarPin, usaHuella } from '../pin'
+import { activarDesbloqueo, desbloqueoDisponible, pedirHuella, type MetodoDesbloqueo } from '../huella'
+import { crearPin, intentosRestantes, LARGO_PIN, pinFacil, reiniciarIntentos, revisarPin, usaHuella } from '../pin'
 import { useBloqueoStore } from '../stores/bloqueo'
 import { useDialogoStore } from '../stores/dialogo'
 import { useSesionStore } from '../stores/sesion'
@@ -12,8 +12,8 @@ import { useSalir } from '../composables/salir'
 /*
  * Pantalla del PIN (dueños): tapa toda la app.
  * - Crear el PIN (obligatorio): se escribe dos veces; no se aceptan los muy fáciles (1234, 0000...).
- *   Si el celular tiene lector de huella, se ofrece usarla también.
- * - Desbloquear: con el PIN o la huella. Tras 5 errores pide la contraseña de la cuenta (con
+ *   Si el celular tiene huella o cara (o Face ID, Touch ID, Windows Hello), se ofrece usarla también.
+ * - Desbloquear: con el PIN o la huella (o la cara). Tras 5 errores pide la contraseña de la cuenta (con
  *   internet) y luego un PIN nuevo; los datos del celular quedan intactos.
  * - Cambiar el PIN (desde Mi cuenta): primero el actual, luego el nuevo.
  */
@@ -31,13 +31,14 @@ const primero = ref('')
 const mensaje = ref(paso.value === 'contrasena' ? 'Se equivocó 5 veces con el PIN. Escriba la contraseña de su cuenta.' : '')
 const error = ref(false)
 const ocupado = ref(false)
-const conHuella = ref(false) // el celular tiene lector y el dueño la activó
+const conHuella = ref(false) // el celular tiene huella o cara y el dueño la activó
+const metodo = ref<MetodoDesbloqueo | null>(null) // cómo se llama en este celular: "su huella", "Face ID"...
 const primerNombre = (sesion.usuario?.nombre ?? '').trim().split(/\s+/)[0] ?? ''
 
 const titulo = computed(() => {
   if (paso.value === 'crear') return paraCambiar || nuevoTrasOlvido.value ? 'Escoja su PIN nuevo' : 'Cree su PIN de seguridad'
   if (paso.value === 'repetir') return 'Escríbalo otra vez'
-  if (paso.value === 'huella') return '¿Usar también su huella?'
+  if (paso.value === 'huella') return `¿Usar también ${metodo.value?.nombre ?? 'su huella'}?`
   if (paso.value === 'contrasena') return 'Confirme que es usted'
   return paraCambiar ? 'Escriba su PIN actual' : primerNombre ? `Hola, ${primerNombre}` : 'Escriba su PIN'
 })
@@ -45,7 +46,7 @@ const explicacion = computed(() => {
   if (paso.value === 'crear')
     return 'Son 4 números. Se los pediremos al volver a la app después de 5 minutos, para que nadie más vea sus ventas si toma su celular.'
   if (paso.value === 'repetir') return 'Para estar seguros de que lo escribió bien.'
-  if (paso.value === 'huella') return 'Su celular tiene lector de huella: puede desbloquear la app con el dedo, sin escribir el PIN.'
+  if (paso.value === 'huella') return `Puede desbloquear la app con ${metodo.value?.nombre ?? 'su huella'}, sin escribir el PIN.`
   if (paso.value === 'contrasena') return 'Escriba la contraseña de su cuenta (la misma con la que entra). Necesita internet.'
   return 'Escriba su PIN para seguir.'
 })
@@ -101,7 +102,7 @@ async function procesar() {
       }
       const conservarHuella = paraCambiar && usaHuella()
       await crearPin(sesion.usuario!.id, pin, conservarHuella)
-      if (!conservarHuella && (await huellaDisponible())) {
+      if (!conservarHuella && (metodo.value = await desbloqueoDisponible())) {
         paso.value = 'huella'
         avisar('', false)
       } else listo(paraCambiar ? 'PIN cambiado' : 'PIN creado')
@@ -111,12 +112,16 @@ async function procesar() {
   }
 }
 
-// ---------- Huella ----------
+// ---------- Huella o cara ----------
 async function activarHuella() {
-  if (await pedirHuella()) {
-    cambiarHuella(true)
-    listo('PIN y huella listos')
-  } else avisar('No se reconoció la huella. Puede activarla después en "Mi cuenta".')
+  if (ocupado.value) return
+  ocupado.value = true
+  try {
+    if (await activarDesbloqueo(sesion.usuario!)) listo(`Listo: puede desbloquear con ${metodo.value?.nombre ?? 'su huella'}`)
+    else avisar('No se pudo comprobar. Puede activarlo después en "Mi cuenta".')
+  } finally {
+    ocupado.value = false
+  }
 }
 
 async function desbloquearConHuella() {
@@ -167,8 +172,11 @@ function conTeclado(e: KeyboardEvent) {
 
 onMounted(async () => {
   window.addEventListener('keydown', conTeclado)
-  conHuella.value = !paraCambiar && usaHuella() && (await huellaDisponible())
-  // Si usa huella, la ventana del dedo sale de una vez
+  if (!paraCambiar && usaHuella()) {
+    metodo.value = await desbloqueoDisponible()
+    conHuella.value = !!metodo.value
+  }
+  // Si usa huella o cara, la ventana sale de una vez (si el navegador no lo deja sin un toque, queda el botón)
   if (conHuella.value && paso.value === 'pin') desbloquearConHuella()
 })
 onBeforeUnmount(() => window.removeEventListener('keydown', conTeclado))
@@ -181,6 +189,7 @@ const TECLAS = ['1', '2', '3', '4', '5', '6', '7', '8', '9']
     <div class="cabeza">
       <span class="candado" aria-hidden="true">
         <IconShieldLock v-if="paso === 'contrasena'" :size="30" />
+        <IconFaceId v-else-if="paso === 'huella' && metodo?.cara" :size="30" />
         <IconFingerprint v-else-if="paso === 'huella'" :size="30" />
         <IconLock v-else :size="30" />
       </span>
@@ -197,8 +206,9 @@ const TECLAS = ['1', '2', '3', '4', '5', '6', '7', '8', '9']
     <div v-if="paso === 'pin' || paso === 'crear' || paso === 'repetir'" class="cuerpo">
       <div class="teclado">
         <button v-for="n in TECLAS" :key="n" type="button" class="tecla" :disabled="ocupado" @click="tecla(n)">{{ n }}</button>
-        <button v-if="conHuella && paso === 'pin'" type="button" class="tecla suave" aria-label="Usar la huella" @click="desbloquearConHuella">
-          <IconFingerprint :size="30" />
+        <button v-if="conHuella && paso === 'pin'" type="button" class="tecla suave" :aria-label="`Usar ${metodo?.nombre}`" @click="desbloquearConHuella">
+          <IconFaceId v-if="metodo?.cara" :size="30" />
+          <IconFingerprint v-else :size="30" />
         </button>
         <span v-else />
         <button type="button" class="tecla" :disabled="ocupado" @click="tecla('0')">0</button>
@@ -209,10 +219,14 @@ const TECLAS = ['1', '2', '3', '4', '5', '6', '7', '8', '9']
       <button v-if="paraCambiar" type="button" class="boton-texto enlace" @click="bloqueo.cancelarCambio()">Cancelar</button>
     </div>
 
-    <!-- ¿Usar también la huella? -->
+    <!-- ¿Usar también la huella (o la cara)? -->
     <div v-else-if="paso === 'huella'" class="cuerpo">
       <div class="opciones">
-        <button type="button" class="boton" @click="activarHuella"><IconFingerprint :size="22" aria-hidden="true" /> Sí, usar mi huella</button>
+        <button type="button" class="boton" :disabled="ocupado" @click="activarHuella">
+          <IconFaceId v-if="metodo?.cara" :size="22" aria-hidden="true" />
+          <IconFingerprint v-else :size="22" aria-hidden="true" />
+          Sí, usar {{ metodo?.mio ?? 'mi huella' }}
+        </button>
         <button type="button" class="boton secundario" @click="listo(paraCambiar ? 'PIN cambiado' : 'PIN creado')">Ahora no</button>
       </div>
     </div>

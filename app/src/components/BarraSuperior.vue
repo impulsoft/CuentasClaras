@@ -7,6 +7,7 @@ import {
   IconBuildingStore,
   IconCamera,
   IconDeviceMobileDown,
+  IconFaceId,
   IconFingerprint,
   IconKey,
   IconLifebuoy,
@@ -31,7 +32,7 @@ import { enCelular, instalar, sePuedeInstalar } from '../instalar'
 import { guardarSonido, sonarMonedas, sonidoActivo } from '../sonido'
 import { alternarTema, escogerTema, oscuroActivo, temaEscogido, type Tema } from '../tema'
 import { useBloqueoStore } from '../stores/bloqueo'
-import { huellaDisponible, pedirHuella } from '../huella'
+import { activarDesbloqueo, desbloqueoDisponible, type MetodoDesbloqueo } from '../huella'
 import { cambiarHuella, usaHuella } from '../pin'
 import { cerrarMisOtrasSesiones, misSesiones, type SesionAbierta } from '../sesiones'
 
@@ -53,12 +54,12 @@ const HORAS = Array.from({ length: 13 }, (_, i) => {
   return { valor: `${String(h).padStart(2, '0')}:${m}`, texto: `${h - 12}:${m} p. m.` }
 })
 
-// PIN y huella del dueño (src/pin.ts): cambiar el PIN y prender o apagar la huella
+// PIN y huella (o cara) del dueño (src/pin.ts, src/huella.ts): cambiar el PIN y prender o apagar la huella
 const bloqueo = useBloqueoStore()
-const hayLector = ref(false)
+const metodo = ref<MetodoDesbloqueo | null>(null) // null: este celular no tiene huella ni cara
 const huella = ref(usaHuella())
 onMounted(async () => {
-  hayLector.value = !props.admin && (await huellaDisponible())
+  if (!props.admin) metodo.value = await desbloqueoDisponible()
 })
 
 function cambiarPin() {
@@ -67,17 +68,17 @@ function cambiarPin() {
 }
 
 async function cambiarUsoHuella() {
+  const nombre = metodo.value?.nombre ?? 'su huella'
   if (!huella.value) {
     cambiarHuella(false)
-    return dialogo.avisar('Ya no se desbloquea con la huella')
+    return dialogo.avisar(`Ya no se desbloquea con ${nombre}`)
   }
-  // Para prenderla, primero se comprueba que el dedo sí se reconoce
-  if (await pedirHuella()) {
-    cambiarHuella(true)
-    dialogo.avisar('Listo: puede desbloquear con su huella')
+  // Para prenderla, primero se comprueba que el celular sí reconoce al dueño
+  if (await activarDesbloqueo(sesion.usuario!)) {
+    dialogo.avisar(`Listo: puede desbloquear con ${nombre}`)
   } else {
     huella.value = false
-    dialogo.avisar('No se reconoció la huella')
+    dialogo.avisar('No se pudo comprobar. Intente de nuevo.')
   }
 }
 
@@ -85,6 +86,8 @@ async function cambiarUsoHuella() {
 const sesiones = ref<SesionAbierta[] | null>(null)
 watch(abierta, async (siAbierta) => {
   if (!siAbierta) return
+  // La barra se carga antes de que el dueño cree su PIN y prenda la huella: se vuelve a leer aquí
+  huella.value = usaHuella()
   try {
     sesiones.value = await misSesiones(sesion.token)
   } catch {
@@ -251,12 +254,13 @@ defineExpose({ crearCodigo })
     </section>
     <template v-if="!admin">
       <button type="button" class="boton secundario" @click="cambiarPin"><IconLock :size="22" aria-hidden="true" /> Cambiar mi PIN</button>
-      <section v-if="hayLector" class="recuadro recordatorio">
+      <section v-if="metodo" class="recuadro recordatorio">
         <label class="casilla">
           <input v-model="huella" type="checkbox" @change="cambiarUsoHuella" />
           <span>
-            <IconFingerprint :size="20" aria-hidden="true" class="campana" />
-            Desbloquear con la huella
+            <IconFaceId v-if="metodo.cara" :size="20" aria-hidden="true" class="campana" />
+            <IconFingerprint v-else :size="20" aria-hidden="true" class="campana" />
+            Desbloquear con {{ metodo.nombre }}
           </span>
         </label>
       </section>

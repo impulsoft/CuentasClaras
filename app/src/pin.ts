@@ -16,7 +16,8 @@ export interface PinGuardado {
   sal: string
   cifrado: string
   fallidos: number
-  huella: boolean // desbloquear también con la huella (solo en la APK)
+  huella: boolean // desbloquear también con la huella o la cara (src/huella.ts)
+  credencial?: string // en el navegador: la llave que el celular creó para desbloquear (no es la huella)
 }
 
 function leer(): PinGuardado | null {
@@ -70,7 +71,9 @@ export function tienePin(usuarioId: number): boolean {
 
 export async function crearPin(usuarioId: number, pin: string, huella = false): Promise<void> {
   const sal = crypto.getRandomValues(new Uint8Array(16))
-  escribir({ usuarioId, sal: aTexto(sal), cifrado: await cifrar(pin, sal), fallidos: 0, huella })
+  // Al cambiar el PIN conservando la huella, la llave del navegador sigue sirviendo
+  const credencial = huella ? leer()?.credencial : undefined
+  escribir({ usuarioId, sal: aTexto(sal), cifrado: await cifrar(pin, sal), fallidos: 0, huella, credencial })
 }
 
 /*
@@ -94,9 +97,13 @@ export function usaHuella(): boolean {
   return leer()?.huella === true
 }
 
-export function cambiarHuella(activa: boolean): void {
+export function cambiarHuella(activa: boolean, credencial?: string): void {
   const guardado = leer()
-  if (guardado) escribir({ ...guardado, huella: activa })
+  if (guardado) escribir({ ...guardado, huella: activa, credencial: activa ? (credencial ?? guardado.credencial) : undefined })
+}
+
+export function credencialGuardada(): string | undefined {
+  return leer()?.credencial
 }
 
 // Al desbloquear con la huella o con la contraseña, los errores del PIN vuelven a cero
