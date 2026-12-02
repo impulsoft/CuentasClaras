@@ -2,7 +2,8 @@
  * Cuándo fue la última vez que se usó la app en este dispositivo (un toque, una tecla).
  * Sirve para dos cosas de seguridad:
  * - Admin: tras 30 minutos sin usar el panel, la sesión se cierra (también la cierra el servidor).
- * - Dueño: tras 5 minutos sin usar la app, se pide el PIN (src/stores/bloqueo.ts).
+ * - Dueño: al abrir la app y al volver tras 5 minutos sin usarla, entra con su PIN o huella
+ *   (src/stores/bloqueo.ts).
  * Se guarda en el dispositivo para que cuente también con la app cerrada.
  */
 const CLAVE = 'cierre-de-caja.actividad'

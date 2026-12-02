@@ -41,6 +41,7 @@ function cierreDelServidor(s: Record<string, unknown>): Cierre {
     total_historico: numero(s.total_historico),
     nequi_historico: numero(s.nequi_historico),
     modificado_en: (s.modificado_en as string | null) ?? null,
+    creado_en: (s.created_at as string | null) ?? null,
     version: (s.version as string | null) ?? null,
     pendiente: 0,
   }
@@ -124,8 +125,8 @@ const MAX_ENVIOS = 50 // tope de seguridad por sincronización; lo que falte va 
 const ORDEN_ENVIO: Tabla[] = ['deudores', 'cierres', 'pagos', 'fiados', 'abonos']
 
 // Lo que viaja al servidor: el registro sin los campos que solo usa el celular
-function paraEnviar<T extends { pendiente: 0 | 1; negocio_id: string }>(registro: T) {
-  const { pendiente: _p, negocio_id: _n, ...resto } = registro
+function paraEnviar<T extends { pendiente: 0 | 1; negocio_id: string; creado_en?: string | null }>(registro: T) {
+  const { pendiente: _p, negocio_id: _n, creado_en: _c, ...resto } = registro
   return resto
 }
 

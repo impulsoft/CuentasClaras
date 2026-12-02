@@ -18,6 +18,8 @@ export interface Cierre {
   total_historico: number | null
   nequi_historico: number | null
   modificado_en: string | null
+  // Cuándo se hizo el cierre: con esto el recordatorio aprende a qué hora cierra el negocio
+  creado_en?: string | null
   version: string | null // última versión conocida del servidor (RNF-12)
   pendiente: 0 | 1 // 1 = falta enviarlo al servidor
 }

@@ -31,7 +31,7 @@ export default defineConfig({
       includeAssets: ['favicon.png', 'icons/apple-touch-icon.png', 'marca/*.png'],
       workbox: {
         // La letra Outfit también queda guardada para verse igual sin internet (solo el alfabeto latino: tildes y ñ incluidas)
-        globPatterns: ['**/*.{js,css,html,svg,png}', 'assets/outfit-latin-wght-normal-*.woff2'],
+        globPatterns: ['**/*.{js,css,html,svg,png,mp3}', 'assets/outfit-latin-wght-normal-*.woff2'],
       },
       manifest: {
         name: 'Cuentas Claras',

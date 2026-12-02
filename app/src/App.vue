@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useSesionStore } from './stores/sesion'
 import { useSincronizacionStore } from './stores/sincronizacion'
@@ -9,7 +9,7 @@ import PasosInstalar from './components/PasosInstalar.vue'
 import BloqueoPin from './components/BloqueoPin.vue'
 import { useBloqueoStore } from './stores/bloqueo'
 import Bienvenida from './components/Bienvenida.vue'
-import { tocaBienvenida } from './bienvenida'
+import { bienvenidaEnPantalla, tocaBienvenida } from './bienvenida'
 import { MINUTOS_ADMIN, marcarActividad, minutosSinUso } from './actividad'
 import { cancelarRecordatorios, programarRecordatorios } from './recordatorio'
 
@@ -20,7 +20,7 @@ const route = useRoute()
 const bloqueo = useBloqueoStore()
 
 // Pantalla de bienvenida animada al abrir la app (ver src/bienvenida.ts)
-const bienvenida = ref(tocaBienvenida())
+bienvenidaEnPantalla.value = tocaBienvenida()
 
 // Al abrir, refresca los datos del usuario si hay internet (rol, términos, negocio)
 onMounted(() => sesion.actualizar())
@@ -92,5 +92,5 @@ watch(
   <PasosInstalar />
   <BloqueoPin v-if="bloqueo.visible" />
   <VentanaDialogo />
-  <Bienvenida v-if="bienvenida" @listo="bienvenida = false" />
+  <Bienvenida v-if="bienvenidaEnPantalla" @listo="bienvenidaEnPantalla = false" />
 </template>

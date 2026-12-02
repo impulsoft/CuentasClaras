@@ -73,6 +73,7 @@ export async function guardarCierre(negocioId: string, fecha: string, datos: Dat
       total_historico: null,
       nequi_historico: null,
       modificado_en: esCorreccion ? new Date().toISOString() : (existente?.modificado_en ?? null),
+      creado_en: esCorreccion ? (existente.creado_en ?? null) : new Date().toISOString(),
       version: existente?.version ?? null,
       pendiente: 1,
     })

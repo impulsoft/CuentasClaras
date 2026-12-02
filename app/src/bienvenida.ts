@@ -1,3 +1,4 @@
+import { ref } from 'vue'
 import { Capacitor } from '@capacitor/core'
 import { hoy, pesos, sumarDias, totalesDelDia, type DatosCierre, type DatosPago } from './calculos'
 import { pagaHoy } from './deudas'
@@ -10,6 +11,9 @@ import { pagaHoy } from './deudas'
  * Si el navegador no deja guardar (modo privado), se muestra igual.
  */
 const CLAVE = 'cierre-de-caja.bienvenida'
+
+// Si la bienvenida está en pantalla (la huella o Face ID espera a que termine para pedirse)
+export const bienvenidaEnPantalla = ref(false)
 
 export function tocaBienvenida(): boolean {
   if (typeof window === 'undefined') return false

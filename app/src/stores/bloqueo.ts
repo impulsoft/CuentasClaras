@@ -5,10 +5,15 @@ import { tienePin } from '../pin'
 import { useSesionStore } from './sesion'
 
 /*
- * Bloqueo con PIN de la app del dueño (src/pin.ts):
- * - Si todavía no tiene PIN, se le pide crearlo (es obligatorio). Primero cambia la contraseña
- *   temporal y acepta los términos, si le toca.
- * - Tras 5 minutos sin usar la app (también al abrirla) se tapa todo con la pantalla del PIN.
+ * Entrar a la app del dueño con PIN, huella o Face ID (src/pin.ts y src/huella.ts), como en una
+ * app de banco:
+ * - La primera vez en un celular entra con usuario y contraseña y ahí mismo crea su PIN (es
+ *   obligatorio) y, si quiere, activa la huella o Face ID. Antes cambia la contraseña temporal y
+ *   acepta los términos, si le toca.
+ * - De ahí en adelante, cada vez que abre la app entra solo con el PIN, la huella o el Face ID
+ *   (sin contraseña). También si vuelve a la app tras 5 minutos sin usarla; si solo cambia un
+ *   momento a otra app (WhatsApp, la cámara), no.
+ * - Justo después de entrar con la contraseña no se pide: ya demostró que es él.
  * El admin no usa PIN: a él se le cierra la sesión tras 30 minutos sin usar el panel.
  */
 export const useBloqueoStore = defineStore('bloqueo', () => {
@@ -30,9 +35,14 @@ export const useBloqueoStore = defineStore('bloqueo', () => {
   })
   const visible = computed(() => aplica.value && (sinPin.value || bloqueado.value || cambiando.value))
 
+  // La primera revisión es al abrir la app: ahí se pide entrar siempre (si ya tiene PIN)
+  let recienAbierta = true
+
   // Se llama al abrir la app, al volver a ella y cada 30 segundos
   function revisar(): void {
-    if (aplica.value && !sinPin.value && !bloqueado.value && minutosSinUso() >= MINUTOS_PIN) bloqueado.value = true
+    const alAbrir = recienAbierta
+    recienAbierta = false
+    if (aplica.value && !sinPin.value && !bloqueado.value && (alAbrir || minutosSinUso() >= MINUTOS_PIN)) bloqueado.value = true
   }
 
   // PIN correcto, huella o contraseña: se quita la pantalla y el tiempo sin uso vuelve a empezar

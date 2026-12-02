@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { IconBackspace, IconEye, IconEyeOff, IconFaceId, IconFingerprint, IconLock, IconShieldLock } from '@tabler/icons-vue'
 import { ErrorApi, pedir } from '../api'
+import { bienvenidaEnPantalla } from '../bienvenida'
 import { activarDesbloqueo, desbloqueoDisponible, pedirHuella, type MetodoDesbloqueo } from '../huella'
 import { crearPin, intentosRestantes, LARGO_PIN, pinFacil, reiniciarIntentos, revisarPin, usaHuella } from '../pin'
 import { useBloqueoStore } from '../stores/bloqueo'
@@ -10,11 +11,14 @@ import { useSesionStore } from '../stores/sesion'
 import { useSalir } from '../composables/salir'
 
 /*
- * Pantalla del PIN (dueños): tapa toda la app.
- * - Crear el PIN (obligatorio): se escribe dos veces; no se aceptan los muy fáciles (1234, 0000...).
- *   Si el celular tiene huella o cara (o Face ID, Touch ID, Windows Hello), se ofrece usarla también.
- * - Desbloquear: con el PIN o la huella (o la cara). Tras 5 errores pide la contraseña de la cuenta (con
- *   internet) y luego un PIN nuevo; los datos del celular quedan intactos.
+ * Entrar a la app con PIN, huella o Face ID (dueños), como en una app de banco: tapa toda la app.
+ * - Crear el PIN (la primera vez en el celular, justo después de entrar con la contraseña; es
+ *   obligatorio): se escribe dos veces; no se aceptan los muy fáciles (1234, 0000...). Si el
+ *   celular tiene huella o cara (o Face ID, Touch ID, Windows Hello), se ofrece usarla también.
+ * - Entrar (cada vez que abre la app): con el PIN o la huella; la ventana de la huella sale sola
+ *   apenas termina la bienvenida. "Entrar con mi contraseña" sirve si no recuerda el PIN (con
+ *   internet). Tras 5 errores con el PIN se pide la contraseña y luego un PIN nuevo. Los datos
+ *   del celular quedan intactos.
  * - Cambiar el PIN (desde Mi cuenta): primero el actual, luego el nuevo.
  */
 const sesion = useSesionStore()
@@ -25,6 +29,7 @@ const salir = useSalir()
 type Paso = 'pin' | 'crear' | 'repetir' | 'huella' | 'contrasena'
 const paraCambiar = bloqueo.cambiando && !bloqueo.sinPin
 const nuevoTrasOlvido = ref(false) // ya confirmó con la contraseña: crea un PIN nuevo
+const porErrores = ref(intentosRestantes() <= 0) // se equivocó 5 veces: tras la contraseña, PIN nuevo
 const paso = ref<Paso>(bloqueo.sinPin ? 'crear' : intentosRestantes() > 0 ? 'pin' : 'contrasena')
 const digitos = ref('')
 const primero = ref('')
@@ -36,19 +41,22 @@ const metodo = ref<MetodoDesbloqueo | null>(null) // cómo se llama en este celu
 const primerNombre = (sesion.usuario?.nombre ?? '').trim().split(/\s+/)[0] ?? ''
 
 const titulo = computed(() => {
-  if (paso.value === 'crear') return paraCambiar || nuevoTrasOlvido.value ? 'Escoja su PIN nuevo' : 'Cree su PIN de seguridad'
+  if (paso.value === 'crear') return paraCambiar || nuevoTrasOlvido.value ? 'Escoja su PIN nuevo' : 'Cree su PIN para entrar'
   if (paso.value === 'repetir') return 'Escríbalo otra vez'
   if (paso.value === 'huella') return `¿Usar también ${metodo.value?.nombre ?? 'su huella'}?`
-  if (paso.value === 'contrasena') return 'Confirme que es usted'
+  if (paso.value === 'contrasena') return porErrores.value ? 'Confirme que es usted' : 'Entrar con contraseña'
   return paraCambiar ? 'Escriba su PIN actual' : primerNombre ? `Hola, ${primerNombre}` : 'Escriba su PIN'
 })
 const explicacion = computed(() => {
   if (paso.value === 'crear')
-    return 'Son 4 números. Se los pediremos al volver a la app después de 5 minutos, para que nadie más vea sus ventas si toma su celular.'
+    return paraCambiar || nuevoTrasOlvido.value
+      ? 'Son 4 números. Con ellos entrará a la app de ahora en adelante.'
+      : 'Son 4 números. Cada vez que abra la app entrará con ellos, sin escribir la contraseña. Así nadie más ve sus ventas si toma su celular.'
   if (paso.value === 'repetir') return 'Para estar seguros de que lo escribió bien.'
-  if (paso.value === 'huella') return `Puede desbloquear la app con ${metodo.value?.nombre ?? 'su huella'}, sin escribir el PIN.`
+  if (paso.value === 'huella') return `Puede entrar a la app con ${metodo.value?.nombre ?? 'su huella'}, sin escribir el PIN.`
   if (paso.value === 'contrasena') return 'Escriba la contraseña de su cuenta (la misma con la que entra). Necesita internet.'
-  return 'Escriba su PIN para seguir.'
+  if (paraCambiar) return 'Para cambiarlo, primero escriba el que tiene ahora.'
+  return conHuella.value ? `Entre con ${metodo.value?.nombre} o con su PIN.` : 'Entre con su PIN.'
 })
 
 function avisar(texto: string, esError = true) {
@@ -88,6 +96,7 @@ async function procesar() {
         avisar(`PIN incorrecto. Le ${resultado === 1 ? 'queda 1 intento' : `quedan ${resultado} intentos`}.`)
       } else {
         paso.value = 'contrasena'
+        porErrores.value = true
         avisar('Se equivocó 5 veces con el PIN. Escriba la contraseña de su cuenta.')
       }
     } else if (paso.value === 'crear') {
@@ -117,7 +126,7 @@ async function activarHuella() {
   if (ocupado.value) return
   ocupado.value = true
   try {
-    if (await activarDesbloqueo(sesion.usuario!)) listo(`Listo: puede desbloquear con ${metodo.value?.nombre ?? 'su huella'}`)
+    if (await activarDesbloqueo(sesion.usuario!)) listo(`Listo: puede entrar con ${metodo.value?.nombre ?? 'su huella'}`)
     else avisar('No se pudo comprobar. Puede activarlo después en "Mi cuenta".')
   } finally {
     ocupado.value = false
@@ -145,6 +154,7 @@ async function comprobar() {
     await pedir('/contrasena/verificar', { metodo: 'POST', cuerpo: { contrasena: contrasena.value }, token: sesion.token })
     reiniciarIntentos()
     contrasena.value = ''
+    if (!porErrores.value) return listo('') // solo quiso entrar con la contraseña: su PIN sigue igual
     nuevoTrasOlvido.value = true
     paso.value = 'crear'
     avisar('', false)
@@ -158,8 +168,14 @@ async function comprobar() {
   }
 }
 
-function olvideMiPin() {
+function entrarConContrasena() {
   paso.value = 'contrasena'
+  avisar('', false)
+}
+
+function volverAlPin() {
+  paso.value = 'pin'
+  contrasena.value = ''
   avisar('', false)
 }
 
@@ -176,8 +192,15 @@ onMounted(async () => {
     metodo.value = await desbloqueoDisponible()
     conHuella.value = !!metodo.value
   }
-  // Si usa huella o cara, la ventana sale de una vez (si el navegador no lo deja sin un toque, queda el botón)
-  if (conHuella.value && paso.value === 'pin') desbloquearConHuella()
+  // Si usa huella o cara, la ventana sale sola apenas se ve esta pantalla (no encima de la
+  // bienvenida). Si el navegador no lo deja sin un toque, queda el botón del teclado.
+  if (!conHuella.value || paso.value !== 'pin') return
+  if (!bienvenidaEnPantalla.value) return desbloquearConHuella()
+  const parar = watch(bienvenidaEnPantalla, (enPantalla) => {
+    if (enPantalla) return
+    parar()
+    if (paso.value === 'pin') desbloquearConHuella()
+  })
 })
 onBeforeUnmount(() => window.removeEventListener('keydown', conTeclado))
 
@@ -187,8 +210,9 @@ const TECLAS = ['1', '2', '3', '4', '5', '6', '7', '8', '9']
 <template>
   <div class="bloqueo" role="dialog" aria-modal="true" :aria-label="titulo">
     <div class="cabeza">
-      <span class="candado" aria-hidden="true">
-        <IconShieldLock v-if="paso === 'contrasena'" :size="30" />
+      <span class="candado" :class="{ 'con-logo': paso === 'pin' && !paraCambiar }" aria-hidden="true">
+        <img v-if="paso === 'pin' && !paraCambiar" class="logo-app" src="/marca/logo.png" alt="" />
+        <IconShieldLock v-else-if="paso === 'contrasena'" :size="30" />
         <IconFaceId v-else-if="paso === 'huella' && metodo?.cara" :size="30" />
         <IconFingerprint v-else-if="paso === 'huella'" :size="30" />
         <IconLock v-else :size="30" />
@@ -215,7 +239,12 @@ const TECLAS = ['1', '2', '3', '4', '5', '6', '7', '8', '9']
         <button type="button" class="tecla suave" aria-label="Borrar" :disabled="!digitos" @click="borrar"><IconBackspace :size="28" /></button>
       </div>
 
-      <button v-if="paso === 'pin' && !paraCambiar" type="button" class="boton-texto enlace" @click="olvideMiPin">Olvidé mi PIN</button>
+      <template v-if="paso === 'pin' && !paraCambiar">
+        <button type="button" class="boton-texto enlace" @click="entrarConContrasena">Entrar con mi contraseña</button>
+        <button type="button" class="boton-texto otra-cuenta" @click="salir">
+          {{ primerNombre ? `¿No es ${primerNombre}? Entrar con otra cuenta` : 'Entrar con otra cuenta' }}
+        </button>
+      </template>
       <button v-if="paraCambiar" type="button" class="boton-texto enlace" @click="bloqueo.cancelarCambio()">Cancelar</button>
     </div>
 
@@ -251,8 +280,9 @@ const TECLAS = ['1', '2', '3', '4', '5', '6', '7', '8', '9']
             </button>
           </span>
         </label>
-        <button class="boton" :disabled="ocupado">{{ ocupado ? 'Comprobando…' : 'Comprobar' }}</button>
-        <p class="suave pequeno ayuda">¿Tampoco recuerda la contraseña? Pídale al administrador una contraseña temporal.</p>
+        <button class="boton" :disabled="ocupado">{{ ocupado ? 'Comprobando…' : porErrores ? 'Comprobar' : 'Entrar' }}</button>
+        <p class="suave pequeno ayuda">¿No recuerda la contraseña? Pídale al administrador una contraseña temporal.</p>
+        <button v-if="!porErrores" type="button" class="boton-texto enlace" @click="volverAlPin">Volver al PIN</button>
         <button type="button" class="boton-texto enlace" @click="salir">Salir de la cuenta</button>
       </div>
     </form>
@@ -300,6 +330,27 @@ const TECLAS = ['1', '2', '3', '4', '5', '6', '7', '8', '9']
   border-radius: 20px;
   background: rgb(255 255 255 / 0.14);
   box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.22);
+}
+
+/* Al entrar: el logo de la app en lugar del candado */
+.candado.con-logo {
+  width: 72px;
+  height: 72px;
+  background: none;
+  box-shadow: none;
+}
+
+.logo-app {
+  width: 72px;
+  height: 72px;
+  filter: drop-shadow(0 6px 12px rgb(0 0 0 / 0.3)); /* sigue la forma del logo (recortado en su línea azul) */
+}
+
+/* "¿No es Rosa? Entrar con otra cuenta": discreto, debajo */
+.otra-cuenta {
+  margin-top: 2px;
+  font-size: 0.88rem;
+  color: var(--texto-suave);
 }
 
 .cabeza h2 {

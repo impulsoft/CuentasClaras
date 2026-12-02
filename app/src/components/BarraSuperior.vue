@@ -25,11 +25,11 @@ import { useSesionStore } from '../stores/sesion'
 import { useDialogoStore } from '../stores/dialogo'
 import { useSincronizacionStore } from '../stores/sincronizacion'
 import { useComprobantesStore } from '../stores/comprobantes'
-import { guardarAjuste, leerAjuste, programarRecordatorios } from '../recordatorio'
+import { CIERRES_PARA_APRENDER, guardarAjuste, horaAntes, horaDelCierre, leerAjuste, programarRecordatorios, textoHora, type HoraDelCierre } from '../recordatorio'
 import { useAdminApi } from '../admin'
 import { fechaCorta } from '../calculos'
 import { enCelular, instalar, sePuedeInstalar } from '../instalar'
-import { guardarSonido, sonarMonedas, sonidoActivo } from '../sonido'
+import { guardarSonido, sonarBienvenida, sonidoActivo } from '../sonido'
 import { alternarTema, escogerTema, oscuroActivo, temaEscogido, type Tema } from '../tema'
 import { useBloqueoStore } from '../stores/bloqueo'
 import { activarDesbloqueo, desbloqueoDisponible, type MetodoDesbloqueo } from '../huella'
@@ -47,12 +47,27 @@ const abierta = ref(false)
 // Recordatorio diario del cierre: solo para el dueño y en la APK (el navegador no deja programar avisos)
 const conRecordatorio = !props.admin && Capacitor.isNativePlatform()
 const recordatorio = reactive(leerAjuste())
-const HORAS = Array.from({ length: 13 }, (_, i) => {
-  const minutos = 16 * 60 + i * 30 // de 4:00 p. m. a 10:00 p. m., cada media hora
-  const h = Math.floor(minutos / 60)
-  const m = String(minutos % 60).padStart(2, '0')
-  return { valor: `${String(h).padStart(2, '0')}:${m}`, texto: `${h - 12}:${m} p. m.` }
+// Hora fija del cierre: de 12:00 m. a 11:30 p. m., cada media hora (lo normal es "Automático")
+const HORAS = Array.from({ length: 24 }, (_, i) => {
+  const minutos = 12 * 60 + i * 30
+  const valor = `${String(Math.floor(minutos / 60)).padStart(2, '0')}:${String(minutos % 60).padStart(2, '0')}`
+  return { valor, texto: textoHora(valor) }
 })
+// A qué hora salen los avisos (aprendida o fija), para explicarlo debajo
+const horaAvisos = ref<HoraDelCierre | null>(null)
+const explicacionAvisos = computed(() => {
+  const h = horaAvisos.value
+  if (!h) return ''
+  // Las horas ya terminan en "m." ("8:40 p. m."): las frases no llevan otro punto al final
+  const avisos = `le avisamos a las ${textoHora(horaAntes(h.hora))} y otra vez a las ${textoHora(h.hora)}`
+  if (h.origen === 'aprendida') return `Usted suele hacer el cierre a las ${textoHora(h.hora)}. Por eso ${avisos}`
+  if (h.origen === 'por_defecto')
+    return `La app está aprendiendo a qué hora hace el cierre (lo sabrá después de ${CIERRES_PARA_APRENDER} cierres). Mientras tanto ${avisos}`
+  return `Le avisamos a las ${textoHora(horaAntes(h.hora))} (15 minutos antes) y otra vez a las ${textoHora(h.hora)}`
+})
+async function leerHoraAvisos() {
+  horaAvisos.value = conRecordatorio ? await horaDelCierre({ ...recordatorio }) : null
+}
 
 // PIN y huella (o cara) del dueño (src/pin.ts, src/huella.ts): cambiar el PIN y prender o apagar la huella
 const bloqueo = useBloqueoStore()
@@ -71,11 +86,11 @@ async function cambiarUsoHuella() {
   const nombre = metodo.value?.nombre ?? 'su huella'
   if (!huella.value) {
     cambiarHuella(false)
-    return dialogo.avisar(`Ya no se desbloquea con ${nombre}`)
+    return dialogo.avisar(`Ya no entra con ${nombre}: solo con el PIN`)
   }
   // Para prenderla, primero se comprueba que el celular sí reconoce al dueño
   if (await activarDesbloqueo(sesion.usuario!)) {
-    dialogo.avisar(`Listo: puede desbloquear con ${nombre}`)
+    dialogo.avisar(`Listo: puede entrar con ${nombre}`)
   } else {
     huella.value = false
     dialogo.avisar('No se pudo comprobar. Intente de nuevo.')
@@ -88,6 +103,7 @@ watch(abierta, async (siAbierta) => {
   if (!siAbierta) return
   // La barra se carga antes de que el dueño cree su PIN y prenda la huella: se vuelve a leer aquí
   huella.value = usaHuella()
+  void leerHoraAvisos() // la hora aprendida cambia con cada cierre
   try {
     sesiones.value = await misSesiones(sesion.token)
   } catch {
@@ -121,11 +137,11 @@ const TEMAS: { valor: Tema; texto: string }[] = [
   { valor: 'oscuro', texto: 'Oscuro' },
 ]
 
-// Sonido de monedas al abrir la app: apagado de entrada; al prenderlo suena una vez para probarlo
+// Sonido al abrir la app: apagado de entrada; al prenderlo suena un pedazo para probarlo
 const sonido = ref(sonidoActivo())
 function cambiarSonido() {
   guardarSonido(sonido.value)
-  if (sonido.value) sonarMonedas([0, 230, 450], 650)
+  if (sonido.value) void sonarBienvenida(performance.now(), 3.3) // el brillo y las monedas
   dialogo.avisar(sonido.value ? 'Sonido al abrir la app prendido' : 'Sonido al abrir la app apagado')
 }
 
@@ -148,8 +164,9 @@ async function alTomarFoto(evento: Event) {
 async function cambiarRecordatorio() {
   guardarAjuste({ ...recordatorio })
   await programarRecordatorios()
-  const hora = HORAS.find((h) => h.valor === recordatorio.hora)?.texto ?? recordatorio.hora
-  dialogo.avisar(recordatorio.activo ? `Le recordaremos el cierre a las ${hora}` : 'Recordatorio apagado')
+  await leerHoraAvisos()
+  const h = horaAvisos.value
+  dialogo.avisar(recordatorio.activo && h ? `Le recordaremos el cierre a las ${textoHora(horaAntes(h.hora))}` : 'Recordatorio apagado')
 }
 
 /*
@@ -243,28 +260,37 @@ defineExpose({ crearCodigo })
         </span>
       </label>
       <label v-if="recordatorio.activo" class="campo">
-        A qué hora
+        A qué hora hace el cierre
         <span class="control">
           <select v-model="recordatorio.hora" @change="cambiarRecordatorio">
+            <option value="auto">Automático (según sus cierres)</option>
             <option v-for="h in HORAS" :key="h.valor" :value="h.valor">{{ h.texto }}</option>
           </select>
         </span>
       </label>
-      <p v-if="recordatorio.activo" class="suave pequeno">Si ya hizo el cierre ese día, no le llega el aviso.</p>
+      <p v-if="recordatorio.activo" class="suave pequeno">
+        {{ explicacionAvisos }} Si ya hizo el cierre ese día, no le llegan los avisos.
+      </p>
     </section>
-    <template v-if="!admin">
+    <!-- Cómo entra a la app en este celular: PIN y huella o Face ID (src/stores/bloqueo.ts) -->
+    <section v-if="!admin" class="recuadro recordatorio">
+      <strong>Entrar a la app</strong>
+      <p class="suave pequeno">
+        Cada vez que abre la app entra con su PIN{{ huella && metodo ? ` o ${metodo.nombre}` : '' }}, sin escribir la contraseña.
+      </p>
       <button type="button" class="boton secundario" @click="cambiarPin"><IconLock :size="22" aria-hidden="true" /> Cambiar mi PIN</button>
-      <section v-if="metodo" class="recuadro recordatorio">
+      <template v-if="metodo">
         <label class="casilla">
           <input v-model="huella" type="checkbox" @change="cambiarUsoHuella" />
           <span>
             <IconFaceId v-if="metodo.cara" :size="20" aria-hidden="true" class="campana" />
             <IconFingerprint v-else :size="20" aria-hidden="true" class="campana" />
-            Desbloquear con {{ metodo.nombre }}
+            Entrar también con {{ metodo.nombre }}
           </span>
         </label>
-      </section>
-    </template>
+        <p v-if="huella" class="suave pequeno">Para usar otro dedo u otra cara, agréguelo en los ajustes de seguridad del celular.</p>
+      </template>
+    </section>
     <section class="recuadro apariencia">
       <strong id="titulo-apariencia">Apariencia</strong>
       <div class="temas" role="radiogroup" aria-labelledby="titulo-apariencia">
@@ -288,7 +314,7 @@ defineExpose({ crearCodigo })
         <input v-model="sonido" type="checkbox" @change="cambiarSonido" />
         <span>
           <IconVolume :size="20" aria-hidden="true" class="campana" />
-          Sonido de monedas al abrir la app
+          Sonido al abrir la app
         </span>
       </label>
       <p v-if="sonido" class="suave pequeno">Suena bajito. Si el celular está en silencio o en vibración, no suena.</p>

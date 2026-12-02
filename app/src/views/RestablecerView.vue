@@ -114,9 +114,8 @@ async function guardar() {
   display: block;
   width: 64px;
   height: 64px;
-  border-radius: 22%; /* el logo es un cuadro redondeado: se recorta lo negro de las esquinas */
-  object-fit: cover;
-  box-shadow: 0 12px 24px rgb(0 0 0 / 0.35);
+  /* El logo ya viene recortado en su línea azul (lo de afuera es transparente): la sombra sigue su forma */
+  filter: drop-shadow(0 10px 16px rgb(0 0 0 / 0.35));
 }
 
 .bienvenida h1 {

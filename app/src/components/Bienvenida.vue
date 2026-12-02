@@ -4,22 +4,27 @@ import { Capacitor } from '@capacitor/core'
 import { Haptics, ImpactStyle } from '@capacitor/haptics'
 import { IconAlertTriangle, IconCalendarDollar, IconTrendingUp } from '@tabler/icons-vue'
 import { datoDelDia, saludoPara, type DatoDelDia } from '../bienvenida'
-import { sonarMonedas, sonidoActivo } from '../sonido'
+import { sonarBienvenida, sonidoActivo } from '../sonido'
 import { useSesionStore } from '../stores/sesion'
 
 /*
- * Pantalla de bienvenida animada (unos 3,5 segundos), como el video de la marca:
+ * Pantalla de bienvenida animada (unos 5 segundos), como el video de la marca:
  * 1. Aparece "CUENTAS CLARAS" letra por letra, sobre negro (igual que la pantalla de arranque de la APK).
- * 2. Las letras se recogen hacia las dos "C".
- * 3. Las C se funden y aparece el logo, girando, con un brillo azul.
- * 4. Caen las tres monedas doradas en su sitio.
- * 5. Abajo, el saludo (o la frase) y el dato del día.
- * Al tocarla se salta. Solo se animan transform y opacity (fluido en Android 7); la app ya va
- * cargando debajo. Las piezas del logo están en public/marca (logo sin monedas y cada moneda).
+ * 2. Las letras se meten dentro de su "C" (por detrás de ella).
+ * 3. Las dos C se van al centro, crecen una encima de la otra y giran juntas como una moneda:
+ *    cuando quedan de canto, aparece girando la S del logo (public/marca/s-sola.png), con un
+ *    destello. Así nunca se ven pedazos de letra.
+ * 4. Sube la flecha por la S y queda el signo $ del logo, con un destello azul.
+ * 5. Aparece el marco y caen las tres monedas doradas en su sitio.
+ * 6. Abajo, el saludo (o la frase) y el dato del día.
+ * Al tocarla se salta. Casi todo es transform y opacity (fluido en Android 7); la app ya va
+ * cargando debajo. Las piezas del logo están en public/marca: marco, contenido (la S con la
+ * flecha), flecha y cada moneda; juntas forman el logo.
  *
  * Con la sesión abierta saluda por el nombre, muestra el negocio y un dato útil del día
  * (src/bienvenida.ts); por eso dura medio segundo más. En la APK el celular vibra suave con cada
- * moneda y, si lo prendió en "Mi cuenta", suenan las monedas y una campanita (src/sonido.ts).
+ * moneda y, si lo prendió en "Mi cuenta", suena el sonido del video, cuadrado con cada paso
+ * (src/sonido.ts).
  */
 const emit = defineEmits<{ listo: [] }>()
 
@@ -30,17 +35,23 @@ const negocio = sesion.usuario?.negocio?.nombre ?? (sesion.esAdmin ? 'Panel del 
 const dato = ref<DatoDelDia | null>(null)
 const ICONOS = { falta_cierre: IconAlertTriangle, pagan_hoy: IconCalendarDollar, vendio: IconTrendingUp }
 
-const DURACION = conSaludo ? 4000 : 3500 // lo que dura toda la animación, con la salida
+const DURACION = conSaludo ? 5900 : 5400 // lo que dura toda la animación, con la salida
 const SALIDA_RAPIDA = 260 // al tocarla
-const MONEDAS = [2150, 2270, 2390] // cuándo cae cada moneda en el logo (ver .m1, .m2 y .m3)
-const CAMPANITA = 2550 // el logo ya está completo
+const MONEDAS = [4230, 4350, 4470] // cuándo cae cada moneda en el logo (ver .m1, .m2 y .m3): vibra el celular
 
 const PALABRAS = [
   { clase: 'cuentas', letras: 'CUENTAS'.split('') },
   { clase: 'claras', letras: 'CLARAS'.split('') },
 ]
 
-// Cada "C" va hacia el centro del logo: se mide dónde está (sin contar lo que se mueve al entrar)
+/*
+ * Cada "C" va a donde queda su mitad de la S del logo (en fracciones de la escena): la blanca
+ * arriba y la azul abajo, una encima de la otra, centradas. Ahí giran y aparece la S.
+ */
+const MITADES: Record<string, { x: number; y: number }> = {
+  cuentas: { x: 0.488, y: 0.44 },
+  claras: { x: 0.488, y: 0.738 },
+}
 const escena = ref<HTMLElement | null>(null)
 const desplazamientos = ref<Record<string, string>>({})
 function medirLasC() {
@@ -52,7 +63,10 @@ function medirLasC() {
     // offsetLeft/offsetTop no cambian con transform: es la posición quieta de la letra
     const x = nombre.offsetLeft + c.offsetLeft + c.offsetWidth / 2
     const y = nombre.offsetTop + c.offsetTop + c.offsetHeight / 2
-    estilos[c.dataset.palabra!] = `--dx: ${caja.offsetWidth / 2 - x}px; --dy: ${caja.offsetHeight / 2 - y}px`
+    const mitad = MITADES[c.dataset.palabra!]!
+    const ancho = caja.offsetWidth
+    const alto = caja.offsetHeight
+    estilos[c.dataset.palabra!] = `--dx: ${mitad.x * ancho - x}px; --dy: ${mitad.y * alto - y}px`
   })
   desplazamientos.value = estilos
 }
@@ -90,6 +104,7 @@ const conTecla = (e: KeyboardEvent) => {
 }
 
 onMounted(() => {
+  const inicio = performance.now() // la animación empieza ahora: el sonido se cuadra con este momento
   medirLasC()
   reloj = setTimeout(terminar, DURACION)
   window.addEventListener('keydown', conTecla)
@@ -97,9 +112,9 @@ onMounted(() => {
   if (Capacitor.isNativePlatform()) {
     golpes = MONEDAS.map((ms) => setTimeout(() => Haptics.impact({ style: ImpactStyle.Light }).catch(() => {}), ms))
   }
-  // Sonido de monedas (si lo prendió en "Mi cuenta")
+  // Sonido (si lo prendió en "Mi cuenta"): lo que tarde en cargar se salta, así no se atrasa
   if (sonidoActivo()) {
-    sonarMonedas(MONEDAS, CAMPANITA).then((callar) => {
+    sonarBienvenida(inicio).then((callar) => {
       if (callado) callar()
       else callarSonido = callar
     })
@@ -121,7 +136,7 @@ onBeforeUnmount(() => {
 
     <div class="centro">
       <div ref="escena" class="escena">
-        <!-- 1 y 2: el nombre, que se recoge en sus dos C -->
+        <!-- 1 a 3: el nombre, que se mete en sus dos C; las C forman la S -->
         <div class="nombre">
           <span v-for="p in PALABRAS" :key="p.clase" class="palabra" :class="p.clase">
             <span
@@ -136,10 +151,13 @@ onBeforeUnmount(() => {
           </span>
         </div>
 
-        <!-- 3 y 4: el logo y las monedas que caen -->
+        <!-- 4 y 5: la S del logo con su flecha, el marco y las monedas que caen -->
         <div class="logo">
+          <img class="marco" src="/marca/marco.png" alt="" />
           <span class="logo-brillo" />
-          <img class="logo-base" src="/marca/logo-sin-monedas.png" alt="" />
+          <img class="s-sola" src="/marca/s-sola.png" alt="" />
+          <img class="contenido" src="/marca/contenido.png" alt="" />
+          <img class="flecha" src="/marca/flecha.png" alt="" />
           <img class="moneda m1" src="/marca/moneda-1.png" alt="" />
           <img class="moneda m2" src="/marca/moneda-2.png" alt="" />
           <img class="moneda m3" src="/marca/moneda-3.png" alt="" />
@@ -159,8 +177,16 @@ onBeforeUnmount(() => {
   </div>
 </template>
 
+
 <style scoped>
 /*
+ * Los tiempos van amarrados al sonido (public/marca/bienvenida.mp3) y a la vibración (MONEDAS):
+ *   0,1 s   entran las letras                 0,8 s  las letras se meten en su C (zumbido)
+ *   1,15 s  las C van al centro y crecen      2,15 s las C giran; 2,45 s aparece la S (golpe)
+ *   2,75 s  sube la flecha (swoosh)           3,15 s queda la S del logo; 3,35 s destello (brillo)
+ *   3,7 s   aparece el marco                  3,85 s caen las monedas (suenan al caer)
+ *   4,4 s   saludo y dato del día             5,0 s  se va (5,5 s con saludo)
+ *
  * Cada pieza lleva su duración en --d (una o varias, separadas por coma): así, con "reducir
  * movimiento" (que en style.css deja todas las animaciones en 0), esta se devuelve con una sola
  * regla al final. Es corta, suave y sin destellos fuertes.
@@ -181,12 +207,12 @@ onBeforeUnmount(() => {
   color: #ffffff;
   background: #000000; /* igual que la pantalla de arranque de la APK */
   cursor: pointer;
-  animation: irse var(--d) cubic-bezier(0.4, 0, 1, 1) 3.1s both;
+  animation: irse var(--d) cubic-bezier(0.4, 0, 1, 1) 5s both;
 }
 
 /* Con saludo y dato del día se queda medio segundo más, para alcanzar a leerlo */
 .bienvenida.largo {
-  animation-delay: 3.6s;
+  animation-delay: 5.5s;
 }
 
 .bienvenida.saliendo {
@@ -209,7 +235,7 @@ onBeforeUnmount(() => {
   }
 }
 
-/* Un resplandor azul muy suave detrás del logo cuando aparece */
+/* Un resplandor azul muy suave detrás, desde que se forma la S */
 .brillo {
   --d: 900ms;
   position: absolute;
@@ -218,7 +244,7 @@ onBeforeUnmount(() => {
   bottom: 0;
   left: 0;
   background: radial-gradient(circle at 50% 44%, rgb(43 159 174 / 0.22), transparent 55%);
-  animation: aparecer var(--d) ease-out 1.25s both;
+  animation: aparecer var(--d) ease-out 2.2s both;
 }
 
 @keyframes aparecer {
@@ -237,14 +263,14 @@ onBeforeUnmount(() => {
 }
 
 .escena {
+  --s: 1.6; /* cuánto crecen las C de camino al centro */
   position: relative;
   width: 220px;
   height: 220px;
   margin-bottom: 22px;
-  perspective: 800px;
 }
 
-/* ---------- 1 y 2: CUENTAS CLARAS ---------- */
+/* ---------- 1 a 3: CUENTAS CLARAS ---------- */
 .nombre {
   position: absolute;
   top: 50%;
@@ -265,13 +291,14 @@ onBeforeUnmount(() => {
 }
 
 .letra {
-  --d: 420ms, 380ms;
+  --d: 420ms, calc(var(--i) * 130ms);
   display: inline-block;
-  /* Entra subiendo, una tras otra; después (salvo la C) se recoge hacia la C y desaparece.
-     La segunda animación solo se queda al final (forwards): así no tapa la primera mientras espera */
+  /* Entra subiendo, una tras otra; después se corre hacia su C y se mete por detrás de ella (la
+     más cercana primero). La segunda animación solo se queda al final (forwards): así no tapa la
+     primera mientras espera */
   animation:
     letra-entra 420ms cubic-bezier(0.22, 1, 0.36, 1) calc(100ms + var(--i) * 40ms) both,
-    letra-recoge 380ms cubic-bezier(0.55, 0, 0.75, 0.4) calc(0.8s + var(--i) * 18ms) forwards;
+    letra-se-mete calc(var(--i) * 130ms) cubic-bezier(0.45, 0, 0.8, 0.6) 0.8s forwards;
 }
 
 /* Relieve, como en el video */
@@ -300,81 +327,193 @@ onBeforeUnmount(() => {
   }
 }
 
-@keyframes letra-recoge {
+@keyframes letra-se-mete {
+  75% {
+    opacity: 1;
+  }
   to {
     opacity: 0;
-    transform: translateX(calc(var(--i) * -0.62em)) scale(0.4);
+    transform: translateX(calc(var(--i) * -0.6em));
   }
 }
 
-/* Las dos C se van al centro, se encogen y se funden en el logo */
+/* Las C quedan por encima: las letras pasan por detrás de ellas. Son más gruesas y con brillo,
+   como en el video: plateada la de arriba y azul la de abajo (el degradado va dentro de la letra;
+   el relieve va con drop-shadow porque text-shadow taparía el degradado) */
 .letra.c {
-  --d: 420ms, 340ms;
+  position: relative;
+  z-index: 2;
+  font-weight: 900;
+  color: transparent;
+  text-shadow: none;
+  -webkit-background-clip: text;
+  background-clip: text;
+}
+
+.cuentas .letra.c {
+  background-image: linear-gradient(180deg, #ffffff 22%, #e9eeef 48%, #b7c1c3 62%, #f4f6f6 78%);
+  filter: drop-shadow(0 1px 0 #9aa4a6) drop-shadow(0 2px 0 #6f7a7c) drop-shadow(0 6px 8px rgb(0 0 0 / 0.65));
+}
+
+.claras .letra.c {
+  background-image: linear-gradient(180deg, #7fe0ea 22%, #34aebc 46%, #1d7f8b 64%, #3fb5c3 80%);
+  filter: drop-shadow(0 1px 0 #176670) drop-shadow(0 2px 0 #0f4a52) drop-shadow(0 6px 8px rgb(0 0 0 / 0.65));
+}
+
+/* Las dos C: van al centro y crecen; después giran juntas hasta quedar de canto (no se ven) */
+.letra.c {
+  --d: 420ms, 900ms, 300ms, 1ms;
   animation:
     letra-entra 420ms cubic-bezier(0.22, 1, 0.36, 1) 100ms both,
-    c-se-junta 340ms cubic-bezier(0.55, 0, 0.75, 0.4) 1.15s forwards;
+    c-al-centro 900ms cubic-bezier(0.65, 0, 0.35, 1) 1.15s forwards,
+    c-gira 300ms cubic-bezier(0.55, 0, 0.9, 0.5) 2.15s forwards,
+    c-se-va 1ms linear 2.45s forwards;
 }
 
-@keyframes c-se-junta {
+@keyframes c-al-centro {
   to {
-    opacity: 0;
-    transform: translate(var(--dx, 0), var(--dy, 0)) scale(0.35);
+    transform: translate(var(--dx, 0), var(--dy, 0)) scale(var(--s));
   }
 }
 
-/* ---------- 3: el logo ---------- */
+@keyframes c-gira {
+  from {
+    transform: translate(var(--dx, 0), var(--dy, 0)) scale(var(--s)) perspective(600px) rotateY(0deg);
+  }
+  to {
+    transform: translate(var(--dx, 0), var(--dy, 0)) scale(var(--s)) perspective(600px) rotateY(90deg);
+  }
+}
+
+/* La S del logo: sigue el giro (aparece de canto y queda de frente), con un destello */
+.s-sola {
+  --d: 480ms, 100ms;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  animation:
+    s-aparece 480ms cubic-bezier(0.2, 0.8, 0.3, 1) 2.45s both,
+    c-se-va 100ms linear 3.45s forwards;
+}
+
+@keyframes s-aparece {
+  from {
+    opacity: 0;
+    transform: perspective(600px) rotateY(-90deg) scale(0.94);
+    filter: brightness(1.8);
+  }
+  15% {
+    opacity: 1;
+  }
+  60% {
+    filter: brightness(1.25);
+  }
+  to {
+    transform: perspective(600px) rotateY(0deg) scale(1);
+    filter: brightness(1);
+  }
+}
+
+@keyframes c-se-va {
+  to {
+    opacity: 0;
+  }
+}
+
+/* ---------- 4 y 5: el logo, por piezas (todas del mismo tamaño, una encima de otra) ---------- */
 .logo {
-  --d: 620ms;
   position: absolute;
   top: 0;
   right: 0;
   bottom: 0;
   left: 0;
-  animation: logo-aparece var(--d) cubic-bezier(0.22, 1, 0.36, 1) 1.25s both;
 }
 
-@keyframes logo-aparece {
+.logo img {
+  position: absolute;
+}
+
+.marco,
+.contenido,
+.flecha {
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* La flecha sube desde abajo, cruzando la S */
+.flecha {
+  --d: 450ms, 120ms;
+  animation:
+    flecha-sube 450ms cubic-bezier(0.22, 1, 0.36, 1) 2.75s both,
+    c-se-va 120ms linear 3.42s forwards;
+}
+
+@keyframes flecha-sube {
   from {
     opacity: 0;
-    transform: scale(0.5) rotateY(-70deg);
+    transform: translateY(55%);
+  }
+  30% {
+    opacity: 1;
   }
 }
 
-.logo-base {
-  position: relative;
-  display: block;
-  width: 100%;
-  height: 100%;
-  border-radius: 24%;
+/* La S del logo reemplaza a las dos C y destella */
+.contenido {
+  --d: 260ms, 700ms;
+  animation:
+    aparecer 260ms ease-out 3.15s both,
+    destello 700ms ease-out 3.35s both;
 }
 
-/* Un pulso de luz azul alrededor del logo, cuando termina de aparecer */
+@keyframes destello {
+  35% {
+    filter: brightness(1.35);
+  }
+}
+
+/* Luz azul detrás de la S cuando destella */
 .logo-brillo {
-  --d: 900ms;
+  --d: 750ms;
   position: absolute;
-  top: 6%;
-  right: 6%;
-  bottom: 6%;
-  left: 6%;
-  border-radius: 22%;
-  box-shadow: 0 0 40px 10px rgb(43 159 174 / 0.55);
+  top: 18%;
+  right: 22%;
+  bottom: 14%;
+  left: 22%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgb(43 159 174 / 0.75), transparent);
   opacity: 0;
-  animation: pulso var(--d) ease-out 1.7s both;
+  animation: pulso var(--d) ease-out 3.35s both;
 }
 
 @keyframes pulso {
-  40% {
+  35% {
     opacity: 1;
   }
   to {
-    opacity: 0.25;
+    opacity: 0;
   }
 }
 
-/* ---------- 4: las monedas caen en su sitio (posiciones medidas sobre el logo) ---------- */
+/* El marco aparece alrededor de la S, justo antes de las monedas */
+.marco {
+  --d: 500ms;
+  animation: marco-aparece var(--d) cubic-bezier(0.22, 1, 0.36, 1) 3.7s both;
+}
+
+@keyframes marco-aparece {
+  from {
+    opacity: 0;
+    transform: scale(0.86);
+  }
+}
+
+/* ---------- 5: las monedas caen en su sitio (posiciones medidas sobre el logo) ---------- */
 .moneda {
   --d: 480ms;
-  position: absolute;
   animation: caer var(--d) cubic-bezier(0.5, 0, 0.75, 0) both;
 }
 
@@ -382,21 +521,21 @@ onBeforeUnmount(() => {
   left: 53.43%;
   top: 9.97%;
   width: 12.76%;
-  animation-delay: 1.7s;
+  animation-delay: 3.85s;
 }
 
 .m2 {
   left: 54.39%;
   top: 21.45%;
   width: 8.13%;
-  animation-delay: 1.82s;
+  animation-delay: 3.97s;
 }
 
 .m3 {
   left: 58.05%;
   top: 27.67%;
   width: 9.57%;
-  animation-delay: 1.94s;
+  animation-delay: 4.09s;
 }
 
 @keyframes caer {
@@ -415,12 +554,12 @@ onBeforeUnmount(() => {
   }
 }
 
-/* ---------- 5: saludo, negocio y dato del día ---------- */
+/* ---------- 6: saludo, negocio y dato del día ---------- */
 .lema {
   --d: 520ms;
   font-size: 1.05rem;
   color: rgb(255 255 255 / 0.85);
-  animation: subir var(--d) cubic-bezier(0.22, 1, 0.36, 1) 2.2s both;
+  animation: subir var(--d) cubic-bezier(0.22, 1, 0.36, 1) 4.4s both;
 }
 
 .negocio {
@@ -428,7 +567,7 @@ onBeforeUnmount(() => {
   margin-top: 2px;
   font-size: 0.9rem;
   color: rgb(255 255 255 / 0.6);
-  animation: subir var(--d) cubic-bezier(0.22, 1, 0.36, 1) 2.32s both;
+  animation: subir var(--d) cubic-bezier(0.22, 1, 0.36, 1) 4.52s both;
 }
 
 .dato {
@@ -442,7 +581,7 @@ onBeforeUnmount(() => {
   background: rgb(255 255 255 / 0.1);
   border: 1px solid rgb(255 255 255 / 0.18);
   border-radius: 999px;
-  animation: subir var(--d) cubic-bezier(0.22, 1, 0.36, 1) 2.5s both;
+  animation: subir var(--d) cubic-bezier(0.22, 1, 0.36, 1) 4.7s both;
 }
 
 .dato svg {
@@ -463,10 +602,21 @@ onBeforeUnmount(() => {
   }
 }
 
-/* Celulares angostos: el nombre un poco más pequeño */
+/* Pantallas grandes (tabletas y computadores): toda la animación más grande */
+@media (min-width: 700px) and (min-height: 640px) {
+  .centro {
+    transform: scale(1.45);
+  }
+}
+
+/* Celulares angostos: el nombre un poco más pequeño (y las C crecen un poco más para formar la S) */
 @media (max-width: 360px) {
   .nombre {
     font-size: 2.6rem;
+  }
+
+  .escena {
+    --s: 1.75;
   }
 }
 
